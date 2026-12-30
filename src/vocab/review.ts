@@ -14,8 +14,8 @@ interface Session {
 }
 
 export interface Review {
-  /** A new round over what is due now. */
-  start(): Promise<void>;
+  /** A new round over what is due now. `focus` moves the keyboard to it. */
+  start(focus?: boolean): Promise<void>;
   /** The stored words changed, here or elsewhere. */
   sync(): void;
   stop(): void;
@@ -134,7 +134,7 @@ export function startReview({ rows, scope, attempt }: View): Review {
     ];
   }
 
-  async function start(): Promise<void> {
+  async function start(focus = false): Promise<void> {
     const ticket = (sequence += 1);
     await attempt(async () => {
       const { cola } = await send({ type: 'review:get', now: new Date().toISOString() });
@@ -144,6 +144,8 @@ export function startReview({ rows, scope, attempt }: View): Review {
       );
       session = { ids: cola.filter((id) => inChosen.has(id)), at: 0, knew: 0, missed: 0 };
       draw();
+      // Ready for Space or Enter without tabbing to the card.
+      if (focus) card.querySelector<HTMLElement>('.reveal')?.focus();
     });
   }
 

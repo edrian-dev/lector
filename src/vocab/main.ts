@@ -105,7 +105,7 @@ function show(name: ViewName): void {
   for (const other of ['list', 'review', 'stats']) byId(`view-${other}`).hidden = other !== name;
   byId('scope').hidden = name === 'stats';
   say('');
-  if (name === 'review') void review.start();
+  if (name === 'review') void review.start(true);
   else review.stop();
   if (name === 'list') list.reset();
   if (name === 'stats') void shared.attempt(figures);

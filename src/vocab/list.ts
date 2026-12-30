@@ -86,7 +86,8 @@ export function startList({ rows, scope, attempt }: View): List {
     }, 'cancel');
     const accept = button('Borrar definitivamente', () => {
       deleting = null;
-      void attempt(action, 'Borrada.').then(() => (rowOf(rowId)?.querySelector('button') ?? search).focus());
+      // The row is about to be redrawn or removed: the search box stays.
+      void attempt(action, 'Borrada.').then(() => search.focus());
     }, 'danger');
     return el('div', { class: 'row' }, el('span', { class: 'confirm' }, question), accept, cancel);
   }
@@ -171,8 +172,8 @@ export function startList({ rows, scope, attempt }: View): List {
 
   function draw(): void {
     const all = rows();
-    const found = filterRows(all, filters(), localDate(new Date()));
     const today = localDate(new Date());
+    const found = filterRows(all, filters(), today);
     list.replaceChildren(...found.slice(0, limit).map((row) => item(row, today)));
     more.hidden = found.length <= limit;
     count.textContent =

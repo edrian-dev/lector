@@ -7,6 +7,21 @@ export interface GlossaryEntry {
   explicacion: string;
   ejemplo: string;
   revisado: boolean;
+  /** Written by the user, over or besides the packaged ones. */
+  propio?: boolean;
+  nota?: string;
+}
+
+/** What the user keeps about a term, by `glossaryKey`. */
+export interface UserTerm {
+  termino: string;
+  variantes: string[];
+  explicacion: string;
+  ejemplo: string;
+  nota: string;
+  actualizada: string;
+  /** Hides the packaged entry of the same term. */
+  oculto?: boolean;
 }
 
 export interface Glossary {
@@ -37,6 +52,31 @@ export function createGlossary(entries: readonly GlossaryEntry[]): Glossary {
 
 const isText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
+
+/**
+ * The packaged entries with the user's over them. The user's text wins, their
+ * variants are added, and theirs come last so that their spellings win too.
+ */
+export function mergeGlossary(
+  packaged: readonly GlossaryEntry[],
+  user: Readonly<Record<string, UserTerm>>,
+): GlossaryEntry[] {
+  const base = new Map(packaged.map((entry) => [glossaryKey(entry.termino), entry]));
+  const kept = packaged.filter((entry) => !Object.hasOwn(user, glossaryKey(entry.termino)));
+  const own = Object.entries(user)
+    .filter(([, term]) => !term.oculto)
+    .sort(([, a], [, b]) => a.actualizada.localeCompare(b.actualizada))
+    .map(([key, { termino, variantes, explicacion, ejemplo, nota }]) => ({
+      termino,
+      variantes: [...new Set([...(base.get(key)?.variantes ?? []), ...variantes])],
+      explicacion,
+      ejemplo,
+      nota,
+      revisado: true,
+      propio: true,
+    }));
+  return [...kept, ...own];
+}
 
 /** Validates the parsed JSON file and throws on the first problem. */
 export function parseGlossary(value: unknown): GlossaryEntry[] {

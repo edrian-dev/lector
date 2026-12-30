@@ -32,6 +32,43 @@ export interface PlacementInput {
   size: Size;
   viewport: Size;
   gap: number;
+  /**
+   * Boxes that must stay uncovered too, such as the reader's own menu. When
+   * given, below is the last choice and nothing is ever covered if possible.
+   */
+  avoid?: readonly Box[];
+}
+
+const union = (rects: readonly Box[]): Box => ({
+  left: Math.min(...rects.map((rect) => rect.left)),
+  top: Math.min(...rects.map((rect) => rect.top)),
+  right: Math.max(...rects.map((rect) => rect.right)),
+  bottom: Math.max(...rects.map((rect) => rect.bottom)),
+});
+
+/**
+ * The top right corner of the viewport, for a panel that belongs to no text;
+ * below or left of anything it would cover there.
+ */
+export function placeCorner(
+  size: Size,
+  viewport: Size,
+  avoid: readonly Box[],
+): { left: number; top: number } {
+  const corner = { left: Math.max(VIEWPORT_MARGIN, viewport.width - size.width - VIEWPORT_MARGIN), top: VIEWPORT_MARGIN };
+  const hit = avoid.filter(
+    (box) =>
+      corner.left < box.right &&
+      corner.left + size.width > box.left &&
+      corner.top < box.bottom &&
+      corner.top + size.height > box.top,
+  );
+  if (hit.length === 0) return corner;
+  const { left, bottom } = union(hit);
+  if (bottom + VIEWPORT_MARGIN + size.height <= viewport.height - VIEWPORT_MARGIN) {
+    return { left: corner.left, top: bottom + VIEWPORT_MARGIN };
+  }
+  return { left: Math.max(VIEWPORT_MARGIN, left - size.width - VIEWPORT_MARGIN), top: corner.top };
 }
 
 const clamp = (value: number, size: number, limit: number): number =>
@@ -43,13 +80,10 @@ const clamp = (value: number, size: number, limit: number): number =>
  * If even that is unusable, it takes the side with most room and clamps to the
  * viewport: only then may it overlap the word.
  */
-export function placeTooltip({ anchorRects, size, viewport, gap }: PlacementInput): Placement {
-  const word: Box = {
-    left: Math.min(...anchorRects.map((rect) => rect.left)),
-    top: Math.min(...anchorRects.map((rect) => rect.top)),
-    right: Math.max(...anchorRects.map((rect) => rect.right)),
-    bottom: Math.max(...anchorRects.map((rect) => rect.bottom)),
-  };
+export function placeTooltip({ anchorRects, size, viewport, gap, avoid }: PlacementInput): Placement {
+  // Beside the union of everything, nothing of it can be covered.
+  const word = union([...anchorRects, ...(avoid ?? [])]);
+  const [first, second] = avoid ? (['right', 'left'] as const) : (['bottom', undefined] as const);
   const room: Record<Side, number> = {
     top: word.top - gap - VIEWPORT_MARGIN,
     bottom: viewport.height - word.bottom - gap - VIEWPORT_MARGIN,
@@ -74,16 +108,27 @@ export function placeTooltip({ anchorRects, size, viewport, gap }: PlacementInpu
 
   const fitsWidth = size.width <= viewport.width - 2 * VIEWPORT_MARGIN;
   const fitsHeight = size.height <= viewport.height - 2 * VIEWPORT_MARGIN;
-  for (const side of ['top', 'bottom'] as const) {
-    if (fitsWidth && size.height <= room[side]) return at(side, size.height);
-  }
-  for (const side of ['right', 'left'] as const) {
-    if (fitsHeight && size.width <= room[side]) return at(side, size.height);
+  const fits = (side: Side) =>
+    side === 'top' || side === 'bottom'
+      ? fitsWidth && size.height <= room[side]
+      : fitsHeight && size.width <= room[side];
+  const order: Side[] = second
+    ? ['top', first, second, 'bottom']
+    : ['top', 'bottom', 'right', 'left'];
+  for (const side of order) {
+    if (fits(side)) return at(side, size.height);
   }
 
   const vertical = room.top >= room.bottom ? 'top' : 'bottom';
   if (fitsWidth && room[vertical] >= Math.min(MIN_HEIGHT, size.height)) {
     return { ...at(vertical, room[vertical]), maxHeight: room[vertical] };
+  }
+
+  // Too tall for any place, but narrow enough to sit beside the selection.
+  if (avoid) {
+    const side = (['right', 'left'] as const).find((name) => size.width <= room[name]);
+    const height = viewport.height - 2 * VIEWPORT_MARGIN;
+    if (side) return { side, left: at(side, height).left, top: VIEWPORT_MARGIN, maxHeight: height };
   }
 
   const widest = (Object.keys(room) as Side[]).reduce((best, side) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeTooltip, VIEWPORT_MARGIN, type Box } from '../../src/core/placement';
+import { placeCorner, placeTooltip, VIEWPORT_MARGIN, type Box } from '../../src/core/placement';
 
 const viewport = { width: 1000, height: 800 };
 const size = { width: 300, height: 200 };
@@ -84,5 +84,63 @@ describe('placeTooltip', () => {
     expect(result.inside).toBe(true);
     expect(result.left).toBeGreaterThanOrEqual(0);
     expect(result.top).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('placeTooltip avoiding the native menu', () => {
+  // The menu of the reader: 408 x 43, 10 px below the selection.
+  const menu = (selection: Box): Box => word((selection.left + selection.right) / 2 - 204, selection.bottom + 10, 408, 43);
+  const big = { width: 420, height: 360 };
+
+  function avoiding(selection: Box, box = big, over: Partial<typeof viewport> = {}) {
+    const view = { ...viewport, ...over };
+    const avoid = [menu(selection)];
+    const result = placeTooltip({ anchorRects: [selection], size: box, viewport: view, gap, avoid });
+    const height = Math.min(box.height, result.maxHeight ?? box.height);
+    const tooltip = { left: result.left, top: result.top, right: result.left + box.width, bottom: result.top + height };
+    const hits = [selection, ...avoid].filter(
+      (r) => tooltip.left < r.right && tooltip.right > r.left && tooltip.top < r.bottom && tooltip.bottom > r.top,
+    );
+    const inside = tooltip.left >= 0 && tooltip.top >= 0 && tooltip.right <= view.width && tooltip.bottom <= view.height;
+    return { ...result, hits: hits.length, inside };
+  }
+
+  it('goes above when it fits', () => {
+    expect(avoiding(word(400, 500, 200))).toMatchObject({ side: 'top', hits: 0, inside: true });
+  });
+
+  it('goes to a side, not below the selection, when above does not fit', () => {
+    expect(avoiding(word(150, 100, 100), big, { width: 1100 })).toMatchObject({ side: 'right', hits: 0, inside: true });
+    expect(avoiding(word(850, 100, 100), big, { width: 1100 })).toMatchObject({ side: 'left', hits: 0, inside: true });
+  });
+
+  it('goes below the menu when neither above nor a side has room', () => {
+    const result = avoiding(word(200, 100, 600));
+    expect(result).toMatchObject({ side: 'bottom', top: 100 + 20 + 10 + 43 + gap, hits: 0, inside: true });
+  });
+
+  it('shrinks rather than cover anything', () => {
+    const result = avoiding(word(300, 280, 400), big, { height: 500 });
+    expect(result).toMatchObject({ side: 'top', maxHeight: 280 - gap - VIEWPORT_MARGIN, hits: 0, inside: true });
+  });
+
+  it('leaves the placement of a word as it was when there is nothing to avoid', () => {
+    expect(place([word(100, 100)])).toMatchObject({ side: 'bottom', top: 128 });
+  });
+});
+
+describe('placeCorner', () => {
+  const box = { width: 420, height: 200 };
+
+  it('uses the top right corner', () => {
+    expect(placeCorner(box, viewport, [])).toEqual({ left: 1000 - 420 - VIEWPORT_MARGIN, top: VIEWPORT_MARGIN });
+  });
+
+  it('moves below, or else left of, what it must not cover', () => {
+    expect(placeCorner(box, viewport, [word(500, 20, 408, 43)])).toMatchObject({ top: 63 + VIEWPORT_MARGIN });
+    expect(placeCorner({ width: 300, height: 700 }, viewport, [word(590, 150, 408, 43)])).toEqual({
+      left: 590 - 300 - VIEWPORT_MARGIN,
+      top: VIEWPORT_MARGIN,
+    });
   });
 });

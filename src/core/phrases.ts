@@ -25,7 +25,7 @@ const NOT_A_VERB = new Set(
 );
 
 /** The words joined by a space, then with one word at a time in a base form. */
-function variants(words: string[]): string[] {
+export function variants(words: string[]): string[] {
   const result = [words.join(' ')];
   words.forEach((word, position) => {
     for (const form of baseForms(word).slice(1)) {

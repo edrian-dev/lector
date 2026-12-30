@@ -10,6 +10,34 @@ const MAX_EXPRESSIONS = 3;
 // "verbo", "verbo transitivo", "locución verbal"... but not "adverbio".
 const VERB_CATEGORY = /^(locución )?verb(o|al)\b/;
 
+export const isVerbEntry = ({ categoria }: DictionaryEntry): boolean => VERB_CATEGORY.test(categoria ?? '');
+
+export function glossarySection(entry: GlossaryEntry): GlossarySection {
+  const { termino, variantes, explicacion, ejemplo, revisado, propio, nota } = entry;
+  return {
+    origen: 'glosario',
+    termino,
+    variantes,
+    explicacion,
+    ejemplo,
+    revisado,
+    ...(propio ? { propio } : {}),
+    ...(nota ? { nota } : {}),
+  };
+}
+
+/** The word as clicked, then the lemma the dictionary declares, then guesses. */
+export async function lookupWord(palabra: string, dictionary: Dictionary): Promise<DictionarySection | null> {
+  const [exact = '', ...guesses] = baseForms(palabra);
+  const declared = exact ? await dictionary.lemmas(exact) : [];
+  for (const form of new Set([exact, ...declared, ...guesses])) {
+    const entradas = await dictionary.lookup(form);
+    if (!entradas) continue;
+    return { origen: 'diccionario', termino: form, ...(form === exact ? {} : { formaBase: form }), entradas };
+  }
+  return null;
+}
+
 export interface Query {
   palabra: string;
   oracion: string;
@@ -22,6 +50,9 @@ export interface GlossarySection {
   explicacion: string;
   ejemplo: string;
   revisado: boolean;
+  variantes?: string[];
+  propio?: boolean;
+  nota?: string;
 }
 
 export interface DictionarySection {
@@ -59,34 +90,20 @@ export async function resolve(query: Query, { glossary, dictionary }: Sources): 
     const entry = glossary.find(candidate);
     if (entry) terms.add(entry);
   }
-  const secciones: Section[] = [...terms].map(({ termino, explicacion, ejemplo, revisado }) => ({
-    origen: 'glosario',
-    termino,
-    explicacion,
-    ejemplo,
-    revisado,
-  }));
+  const secciones: Section[] = [...terms].map(glossarySection);
 
   const found = await Promise.all(phrases.map(({ text }) => dictionary.lookup(text)));
   let expressions = 0;
   for (const [position, entradas] of found.entries()) {
     const { text, gapped } = phrases[position]!;
     if (!entradas || expressions === MAX_EXPRESSIONS) continue;
-    if (gapped && !entradas.some(({ categoria }) => VERB_CATEGORY.test(categoria ?? ''))) continue;
+    if (gapped && !entradas.some(isVerbEntry)) continue;
     expressions += 1;
     secciones.push({ origen: 'expresion', termino: text, entradas });
   }
 
-  // The word as clicked, then the lemma the dictionary declares, then guesses.
-  const [exact = '', ...guesses] = forms;
-  const declared = exact ? await dictionary.lemmas(exact) : [];
-  for (const form of new Set([exact, ...declared, ...guesses])) {
-    const entradas = await dictionary.lookup(form);
-    if (!entradas) continue;
-    const base = form === exact ? {} : { formaBase: form };
-    secciones.push({ origen: 'diccionario', termino: form, ...base, entradas });
-    break;
-  }
+  const word = await lookupWord(palabra, dictionary);
+  if (word) secciones.push(word);
 
   return { consulta: palabra, oracion, secciones };
 }

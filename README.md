@@ -1,7 +1,8 @@
 # Lector
 
 Extensión de Chrome (Manifest V3) para leer libros en inglés en learning.oreilly.com.
-Hito 1: Option/Alt + clic en una palabra muestra en la consola la palabra y su oración (todavía sin traducción).
+Option/Alt + clic en una palabra muestra su significado en español sin salir de la lectura.
+El diccionario incluido todavía es **de prueba** (unas pocas palabras); falta elegir la fuente real.
 
 ## Requisitos
 
@@ -40,18 +41,22 @@ Después de recompilar, pulsa **Recargar** en la extensión y recarga la pestañ
 
 ## Uso
 
-Abre la consola (DevTools → Console) y haz Option/Alt + clic en una palabra del libro:
+Haz Option/Alt + clic en una palabra del libro. El tooltip muestra, en este orden, el glosario técnico, las expresiones reconocidas (`carried out` → `carry out`) y la palabra en el diccionario.
 
-```
-[lector] { palabra: 'architect', oracion: 'The architect decides ...' } palabra: architect | oracion: The architect decides ...
-```
+- Cerrar: `Esc`, clic fuera o el botón ×.
+- Teclado: `Tab` recorre el tooltip, las flechas cambian de acepción y `Espacio` o `Enter` la marcan (la marca todavía no se guarda).
+
+## Glosario y diccionario
+
+- Glosario: edita [`data/glosario.json`](data/glosario.json) (formato en [`data/README.md`](data/README.md)), compila y recarga la extensión.
+- Diccionario: `pnpm build` genera `dict/<dos letras>.json` y `dict/ATTRIBUTION.json` a partir de `data/dictionary-dev.json`. Para usar otra fuente con el mismo formato: `node scripts/build.mjs --dictionary=<ruta>`.
 
 ## Privacidad
 
-Sin red y sin permisos declarados: la extensión solo lee la página donde corre su content script.
+Sin IA ni traductores, sin permisos declarados y sin envío de datos: el diccionario va dentro de la extensión.
 No modifica el contenido del libro ni guarda nada.
 
 ## Documentación
 
 - [`docs/paso-0-hallazgos.md`](docs/paso-0-hallazgos.md): investigación del lector.
-- [`docs/hito-1.md`](docs/hito-1.md): decisiones, problemas y pendientes.
+- [`docs/hito-1.md`](docs/hito-1.md) y [`docs/hito-2.md`](docs/hito-2.md): decisiones, problemas y pendientes.

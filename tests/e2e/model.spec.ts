@@ -158,6 +158,69 @@ test('reports a refused key discreetly and leaves the tooltip usable', async () 
   await expect(dialogOf(reader).getByLabel('Significado')).toHaveValue('libro de registro');
 });
 
+const NO_RESULT = 'Sin resultados para «zyglow». No hay entrada en el glosario ni en el diccionario.';
+const translation = () => dialogOf(reader).locator('[data-origen="modelo"]');
+
+test('translates a word found nowhere, saying the model wrote it, and asks once', async () => {
+  await enable();
+  await consult('zyglow', 'traducida');
+  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
+  await expect(translation().locator('.origin')).toHaveText('Traducción del modelo');
+  await expect(translation().locator('.note')).toHaveText('Generada por el modelo, no viene del diccionario.');
+  await expect(translation().locator('.sense')).toHaveText('fulgor <b>tenue</b> & breve');
+  await expect(translation().locator('b')).toHaveCount(0);
+  await expect(dialogOf(reader).locator('.model')).toContainText('Traducción del modelo: fulgor');
+
+  const [call, ...more] = await calls();
+  expect(more).toEqual([]);
+  expect(call!.body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 128, thinking: { type: 'disabled' } });
+  expect(call!.body!.messages[0]!.content).toContain('Word: "zyglow"');
+  expect(JSON.stringify(call!.body)).not.toContain(KEY);
+
+  await consult('zyglow', 'traducida');
+  await expect(translation()).toHaveCount(1);
+  expect(await calls()).toHaveLength(1);
+  await expect(options.locator('#cache-count')).toHaveText('Respuestas en la caché: 1.');
+
+  // It can be saved, as a meaning of the reader's own.
+  await translation().locator('.sense').click();
+  await dialogOf(reader).getByRole('button', { name: 'Guardar palabra' }).click();
+  await expect(dialogOf(reader).getByLabel('Significado')).toHaveValue('fulgor <b>tenue</b> & breve');
+  await dialogOf(reader).getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(dialogOf(reader).locator('.saved-item .meaning')).toHaveText('fulgor <b>tenue</b> & breve');
+  await options.bringToFront();
+  const download = options.waitForEvent('download');
+  await options.getByRole('button', { name: 'Exportar JSON' }).click();
+  const file = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  expect(Object.values(file.entradas)).toMatchObject([{ termino: 'zyglow', formaBase: '', origen: 'manual' }]);
+});
+
+test('leaves a word found nowhere as before while the model is off', async () => {
+  await saveKey(KEY);
+  await consult('zyglow', 'apagado');
+  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
+  await expect(dialogOf(reader).locator('section')).toHaveCount(0);
+  await expect(dialogOf(reader).locator('.model')).toBeEmpty();
+  expect(await calls()).toEqual([]);
+});
+
+test('adds nothing when the model knows no translation', async () => {
+  await enable('sk-ant-invented-mute-0003');
+  await consult('zyglow', 'sin-eleccion');
+  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
+  await expect(dialogOf(reader).locator('section')).toHaveCount(0);
+  await expect(dialogOf(reader).locator('.model')).toBeEmpty();
+  expect(await calls()).toHaveLength(1);
+});
+
+test('reports a failed translation discreetly', async () => {
+  await enable('sk-ant-invented-bad-0004');
+  await consult('zyglow', 'error');
+  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
+  await expect(dialogOf(reader).locator('.model')).toHaveText('Clave inválida o sin permiso.');
+  await expect(translation()).toHaveCount(0);
+});
+
 test('tests a good key for free and deletes it', async () => {
   await enable();
   await options.getByRole('button', { name: 'Probar clave' }).click();

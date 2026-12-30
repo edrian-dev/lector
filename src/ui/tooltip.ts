@@ -219,6 +219,8 @@ export function openTooltip(options: TooltipOptions): Tooltip {
       if (text !== null) model.append(el('span', { class: 'offscreen' }, `Sugerida por el modelo: ${text}`));
     }
     dialog.dataset['modelo'] = answer.estado;
+    if (answer.motivo) dialog.dataset['motivo'] = answer.motivo;
+    else delete dialog.dataset['motivo'];
     position();
   }
 

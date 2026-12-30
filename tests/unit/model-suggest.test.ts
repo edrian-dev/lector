@@ -85,11 +85,11 @@ describe('createSuggester', () => {
   });
 
   it.each([
-    ['the feature is off', { settings: { activo: false, modelo: 'claude-haiku-5-5' as const } }],
-    ['there is no key', { key: false }],
-  ])('does nothing when %s', async (_name, options) => {
+    ['the feature is off', { settings: { activo: false, modelo: 'claude-haiku-5-5' as const } }, 'desactivado'],
+    ['there is no key', { key: false }, 'sin-clave'],
+  ] as const)('does nothing when %s', async (_name, options, motivo) => {
     const { run, asked, resolved, pending } = setup(options);
-    expect(await run()).toEqual({ estado: 'apagado' });
+    expect(await run()).toEqual({ estado: 'apagado', motivo });
     expect([asked.length, resolved(), pending()]).toEqual([0, 0, 0]);
   });
 

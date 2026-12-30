@@ -9,6 +9,8 @@ import type { ModelSettings } from './settings';
 
 export interface SenseAnswer {
   estado: 'apagado' | 'omitido' | 'sin-eleccion' | 'elegida' | 'error';
+  /** Why nothing was asked, when it is off. */
+  motivo?: 'desactivado' | 'sin-clave';
   eleccion?: SenseAddress;
   mensaje?: string;
 }
@@ -29,7 +31,8 @@ export function createSuggester({ settings, hasKey, resolve, cache, chooser, sig
   return async function suggest(query: Query, onPending: () => void): Promise<SenseAnswer> {
     try {
       const { activo, modelo } = await settings();
-      if (!activo || !(await hasKey())) return { estado: 'apagado' };
+      if (!activo) return { estado: 'apagado', motivo: 'desactivado' };
+      if (!(await hasKey())) return { estado: 'apagado', motivo: 'sin-clave' };
       const resolution = await resolve(query);
       const candidates = candidatesOf(resolution);
       if (!candidates) return { estado: 'omitido' };

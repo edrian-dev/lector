@@ -222,6 +222,8 @@ input[readonly] { color: var(--muted); }
   --bar-soft: #eef0f3;
   --button-line: #c9cdd6;
   width: min(400px, calc(100vw - 16px));
+  /* Taller than the other tooltips: usage and examples should not hide below a scroll. */
+  max-height: min(640px, calc(100vh - 16px));
   border-radius: 14px;
 }
 .dialog[data-vista][data-theme='dark'] {

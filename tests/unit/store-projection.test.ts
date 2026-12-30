@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paintProjection } from '../../src/core/store/projection';
+import { paintProjection, viewProjection } from '../../src/core/store/projection';
 import { aparicion, entrada, stored } from './store-fixtures';
 
 const path = aparicion().pathname;
@@ -35,5 +35,23 @@ describe('paintProjection', () => {
 
   it('reads a store that does not exist yet as empty', () => {
     expect(of(undefined)).toBe(of(stored()));
+  });
+});
+
+describe('viewProjection', () => {
+  const view = (marcasVisibles = true, over = {}) => ({
+    apariciones: [aparicion(over)],
+    entradas: [entrada()],
+    marcasVisibles,
+  });
+
+  it('is what the whole store would project for that chapter', () => {
+    expect(viewProjection(view(), path)).toBe(of(base()));
+    expect(viewProjection(view(true, { estado: 'ambigua' }), path)).toBe(of(base()));
+  });
+
+  it('changes with what is painted', () => {
+    expect(viewProjection(view(false), path)).not.toBe(of(base()));
+    expect(viewProjection(view(true, { prefijo: 'The ' }), path)).not.toBe(of(base()));
   });
 });

@@ -363,7 +363,7 @@ test('lets the user add, change, hide and restore glossary terms', async () => {
   await options.getByRole('button', { name: 'Exportar JSON' }).click();
   const file = await (await download).path();
   const exported = JSON.parse(await readFile(file, 'utf8')) as StoredShape;
-  expect(exported.version).toBe(3);
+  expect(exported.version).toBe(4);
   expect(Object.keys(exported.glosarioUsuario).sort()).toEqual(['bounded context', 'throughput', 'zyglow']);
   const stored = (await storedData())!;
   await options.getByRole('button', { name: 'Borrar todo' }).click();
@@ -590,7 +590,7 @@ test('upgrades a version 1 store and imports a version 1 file', async () => {
   await worker.evaluate((v1) => chrome.storage.local.set({ lector: v1 }), v1);
   await page.reload();
   await expect.poll(painted).toEqual(['keeper']);
-  await expect.poll(async () => (await storedData())!.version).toBe(3);
+  await expect.poll(async () => (await storedData())!.version).toBe(4);
   const upgraded = (await storedData())!;
   expect(upgraded.entradas).toEqual(v1.entradas);
   expect(upgraded.apariciones['a1']).toEqual({ ...v1.apariciones.a1, tipo: 'texto' });

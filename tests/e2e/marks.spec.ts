@@ -486,7 +486,7 @@ test('exports, clears and imports the same data', async () => {
   const download = options.waitForEvent('download');
   await options.getByRole('button', { name: 'Exportar JSON' }).click();
   const file = await (await download).path();
-  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ formato: 'lector-export', version: 3 });
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ formato: 'lector-export', version: 4 });
 
   await options.getByRole('button', { name: 'Borrar todo' }).click();
   await options.getByRole('button', { name: 'Cancelar' }).click();

@@ -65,6 +65,9 @@ export type Answer<T extends StoreRequest['type']> =
   | ({ ok: true } & Responses[T])
   | { ok: false; error: string };
 
+/** Sent by the worker to the tabs; they ask again for what they need. */
+export const STORE_CHANGED = 'lector:store-changed';
+
 /** Opens the vocabulary page from a content script. */
 export interface OpenVocabularyRequest {
   type: 'page:vocabulary';

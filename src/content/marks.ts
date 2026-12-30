@@ -2,11 +2,11 @@
 // API, and keeps them painted while the reader changes the book. Ranges live
 // only until the next repaint; the book's DOM is never written to.
 import { anchorAll, type Anchor } from '../core/anchor';
-import { paintProjection } from '../core/store/projection';
-import { STORAGE_KEY, type Stored } from '../core/store/types';
+import { viewProjection } from '../core/store/projection';
 import type { EstadoChange } from '../core/store/reducers';
 import { send, type PathView } from '../shared/store-messages';
 import type { SavedItem } from '../ui/saved';
+import { onStoreChanged } from './changes';
 
 export const BOOK_CONTENT_ID = 'book-content';
 const HIGHLIGHT_NAME = 'lector-guardada';
@@ -153,12 +153,13 @@ export function startMarks(): Marks {
     debounce = setTimeout(repaint, DEBOUNCE_MS);
   }
 
-  function refresh(): Promise<void> {
-    latest = load(++sequence);
+  /** With `quiet`, a view that would paint the same is not painted again. */
+  function refresh(quiet = false): Promise<void> {
+    latest = load(++sequence, quiet);
     return latest;
   }
 
-  async function load(current: number): Promise<void> {
+  async function load(current: number, quiet: boolean): Promise<void> {
     if (!root) return;
     const pathname = location.pathname;
     let answer: PathView;
@@ -172,6 +173,13 @@ export function startMarks(): Marks {
     }
     // A later request has the newer answer: done when that one is.
     if (current !== sequence) return latest;
+    if (quiet && view?.pathname === pathname && viewProjection(view, pathname) === viewProjection(answer, pathname)) {
+      // Only states changed: remember them, and do not repaint.
+      for (const item of view.apariciones) {
+        item.estado = answer.apariciones.find(({ id }) => id === item.id)?.estado ?? item.estado;
+      }
+      return;
+    }
     cancelStates();
     view = { ...answer, pathname };
     repaint();
@@ -217,16 +225,8 @@ export function startMarks(): Marks {
   window.addEventListener('popstate', () => check());
   window.navigation?.addEventListener('currententrychange', () => check());
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    const change = changes[STORAGE_KEY];
-    if (area !== 'local' || !change || !root) return;
-    const { pathname } = location;
-    if (paintProjection(change.oldValue, pathname) !== paintProjection(change.newValue, pathname)) {
-      return void refresh();
-    }
-    // Only states changed: remember them, and do not repaint.
-    const next = change.newValue as Stored | undefined;
-    for (const item of view?.apariciones ?? []) item.estado = next?.apariciones[item.id]?.estado ?? item.estado;
+  onStoreChanged(() => {
+    if (root) void refresh(true);
   });
 
   check();

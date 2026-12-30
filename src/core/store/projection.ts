@@ -1,6 +1,6 @@
 // What a chapter paints and shows, as one comparable string. States are left
 // out on purpose: writing them must never cause another repaint.
-import type { Stored } from './types';
+import type { Aparicion, Entrada, Stored } from './types';
 
 export function paintProjection(value: unknown, pathname: string): string {
   const store = value as Partial<Stored> | undefined;
@@ -15,4 +15,20 @@ export function paintProjection(value: unknown, pathname: string): string {
     return [id, entrada?.termino, entrada?.significado, entrada?.nota];
   });
   return JSON.stringify([store?.ajustes?.marcasVisibles ?? true, apariciones, entradas]);
+}
+
+/** The same projection, from what the worker answers about one chapter. */
+export function viewProjection(
+  view: { apariciones: readonly Aparicion[]; entradas: readonly Entrada[]; marcasVisibles: boolean },
+  pathname: string,
+): string {
+  const { apariciones, entradas, marcasVisibles } = view;
+  return paintProjection(
+    {
+      apariciones,
+      entradas: Object.fromEntries(entradas.map((entrada) => [entrada.id, entrada])),
+      ajustes: { marcasVisibles },
+    },
+    pathname,
+  );
 }

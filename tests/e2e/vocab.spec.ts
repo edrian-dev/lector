@@ -344,7 +344,7 @@ test('exports, clears and imports words, places, glossary and progress', async (
   const download = options.waitForEvent('download');
   await options.getByRole('button', { name: 'Exportar JSON' }).click();
   const file = await (await download).path();
-  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ version: 3, repaso: before.repaso });
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ version: 4, repaso: before.repaso });
   await options.getByRole('button', { name: 'Borrar todo' }).click();
   await options.getByRole('button', { name: 'Borrar definitivamente' }).click();
   await expect(options.locator('#status')).toHaveText('Hecho.');
@@ -432,7 +432,7 @@ test('imports a version 2 export and rejects a broken progress block', async () 
   await expect(options.locator('#status')).toHaveText('Hecho.');
   const imported = await stored();
   const fresh = { caja: 1, proximo: '2026-01-01', ultima: null, aciertos: 0, fallos: 0, aprendida: false };
-  expect(imported).toMatchObject({ version: 3, repaso: { e1: fresh, e2: fresh }, capitulos: {} });
+  expect(imported).toMatchObject({ version: 4, repaso: { e1: fresh, e2: fresh }, capitulos: {} });
 
   const broken = {
     ...v2,

@@ -8,7 +8,7 @@ import { resolve, type Sources } from '../core/resolve';
 import { migrate } from '../core/store/migrate';
 import { STORAGE_KEY } from '../core/store/types';
 import { isLookupRequest, isPhraseRequest, isSearchRequest } from '../shared/messages';
-import { isStoreRequest } from '../shared/store-messages';
+import { isStoreRequest, STORE_CHANGED } from '../shared/store-messages';
 import { createStoreService } from './store';
 
 const packaged = (file: string) => fetch(chrome.runtime.getURL(`dict/${file}`));
@@ -61,8 +61,23 @@ function glossary(): Promise<Glossary> {
   return merged;
 }
 
+// Only the extension's own pages may read the storage, never a content script.
+const restricted = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+restricted.catch((error: unknown) => console.error('[lector]', error));
+
+/** Content scripts cannot listen to the storage, so they are told. */
+async function tellTabs(): Promise<void> {
+  // Ids need no permission; a tab without our script just does not answer.
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(
+    tabs.map(({ id }) => id !== undefined && chrome.tabs.sendMessage(id, { type: STORE_CHANGED }).catch(() => {})),
+  );
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes[STORAGE_KEY]) forget();
+  if (area !== 'local' || !changes[STORAGE_KEY]) return;
+  forget();
+  void tellTabs();
 });
 
 const store = createStoreService({

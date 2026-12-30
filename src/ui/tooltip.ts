@@ -3,7 +3,7 @@
 // held only while it is open.
 import { glossaryKey } from '../core/glossary';
 import type { SenseAnswer } from '../core/model/suggest';
-import { placeCorner, placeTooltip, type Box } from '../core/placement';
+import { placeCorner, placeTooltip, revealScroll, type Box } from '../core/placement';
 import type { GlossarySection } from '../core/resolve';
 import type { TermInput } from '../core/store/reducers';
 import { send } from '../shared/store-messages';
@@ -222,6 +222,24 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     if (answer.motivo) dialog.dataset['motivo'] = answer.motivo;
     else delete dialog.dataset['motivo'];
     position();
+    reveal();
+  }
+
+  /**
+   * Brings the suggested sense into the visible part of the tooltip. Only the
+   * tooltip's own area moves, and not when the reader has already scrolled it.
+   */
+  function reveal(): void {
+    const sense = results.querySelector<HTMLElement>('.sense.suggested');
+    if (!sense || body.scrollTop !== 0) return;
+    const area = body.getBoundingClientRect();
+    const item = sense.getBoundingClientRect();
+    const top = item.top - area.top + body.scrollTop;
+    const to = revealScroll(
+      { scrollTop: body.scrollTop, height: body.clientHeight },
+      { top, bottom: top + item.height },
+    );
+    if (to !== null) body.scrollTop = to;
   }
 
   function closeGlossary(): void {

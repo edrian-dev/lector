@@ -82,3 +82,27 @@ body {
 .orm-annotation-highlight-yellow {
   background-color: #fff3a3;
 }
+
+/* Dark reading theme: only the page behind the book text changes. */
+body.theme-dark {
+  color: #e6e6e6;
+  background: #14161a;
+}
+
+body.theme-dark #fixture-controls {
+  background: #22262d;
+  border-color: #3d444f;
+}
+
+/* Ends at the right edge of the viewport. */
+.orm-ChapterReader-readerContainer .fixture-edge {
+  position: relative;
+  left: 50%;
+  width: calc(50vw - 2px);
+  text-align: right;
+}
+
+/* Narrow enough to break a hyphenated word across two lines. */
+.orm-ChapterReader-readerContainer .fixture-narrow {
+  width: 5.5em;
+}

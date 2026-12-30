@@ -80,6 +80,9 @@
     }
   }
 
+  mustGet('toggle-theme').addEventListener('click', () => {
+    document.body.classList.toggle('theme-dark');
+  });
   mustGet('next-chapter').addEventListener('click', nextChapter);
   mustGet('simulate-native-highlight').addEventListener('click', simulateNativeHighlight);
   window.addEventListener('popstate', () => renderChapter(chapterFromLocation()));

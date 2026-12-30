@@ -1,6 +1,8 @@
 // Every change to the stored document, as pure functions. A change that does
 // nothing returns the very same document, so that nothing is written.
+import { parsePath, parseTitle, OTHER_BOOK, TITLE_LIMIT } from '../book';
 import { glossaryKey, type UserTerm } from '../glossary';
+import { answer, initialProgress, isDue } from '../review/leitner';
 import { DEFAULT_SHORTCUTS, sameShortcut, type Action, type Shortcut } from '../shortcuts';
 import type { Entrada, Estado, Origen, Stored, Tipo } from './types';
 
@@ -18,6 +20,8 @@ export interface SaveInput {
   sufijo: string;
   /** Where the word was: in the text (default) or in an image. */
   tipo?: Tipo;
+  /** Title of the page it was saved from. */
+  titulo?: string;
 }
 
 export interface Ids {
@@ -33,6 +37,21 @@ export interface EstadoChange {
 const without = <T>(record: Record<string, T>, drop: (value: T, id: string) => boolean) =>
   Object.fromEntries(Object.entries(record).filter(([id, value]) => !drop(value, id)));
 
+/** The chapter titles with the ones of this save, if the page had a title. */
+function titled(store: Stored, pathname: string, title = ''): Stored['capitulos'] {
+  const { capitulo, libro } = parseTitle(title);
+  if (!capitulo && !libro) return store.capitulos;
+  const { libroId } = parsePath(pathname);
+  const slug = libroId === OTHER_BOOK ? '' : libroId.split('/')[0]!.slice(0, TITLE_LIMIT);
+  return { ...store.capitulos, [pathname]: { libro: libro || slug, capitulo } };
+}
+
+/** Titles of chapters where nothing is saved any more are not kept. */
+function pruned(store: Stored): Stored {
+  const used = new Set(Object.values(store.apariciones).map((item) => item.pathname));
+  return { ...store, capitulos: without(store.capitulos, (_, pathname) => !used.has(pathname)) };
+}
+
 export function save(
   store: Stored,
   input: SaveInput,
@@ -42,6 +61,7 @@ export function save(
   const significado = input.significado.trim();
   const nota = input.nota.trim();
   const date = now();
+  const capitulos = titled(store, pathname, input.titulo);
 
   const existing = Object.values(store.entradas).find(
     (item) => item.termino.toLowerCase() === termino.toLowerCase() && item.significado === significado,
@@ -63,8 +83,11 @@ export function save(
       item.prefijo === prefijo &&
       item.sufijo === sufijo,
   );
+  const repaso = Object.hasOwn(store.repaso, entrada.id)
+    ? store.repaso
+    : { ...store.repaso, [entrada.id]: initialProgress(new Date(date)) };
   if (same) {
-    return { store: { ...store, entradas }, entradaId: entrada.id, aparicionId: same.id };
+    return { store: { ...store, entradas, repaso, capitulos }, entradaId: entrada.id, aparicionId: same.id };
   }
   const id = newId();
   const aparicion = {
@@ -79,7 +102,7 @@ export function save(
     estado: tipo === 'imagen' ? ('sin-ancla' as const) : ('sin-comprobar' as const),
   };
   return {
-    store: { ...store, entradas, apariciones: { ...store.apariciones, [id]: aparicion } },
+    store: { ...store, entradas, repaso, capitulos, apariciones: { ...store.apariciones, [id]: aparicion } },
     entradaId: entrada.id,
     aparicionId: id,
   };
@@ -104,11 +127,12 @@ export function editEntrada(
 
 export function deleteEntrada(store: Stored, id: string): Stored {
   if (!Object.hasOwn(store.entradas, id)) return store;
-  return {
+  return pruned({
     ...store,
     entradas: without(store.entradas, (_, key) => key === id),
+    repaso: without(store.repaso, (_, key) => key === id),
     apariciones: without(store.apariciones, (item) => item.entradaId === id),
-  };
+  });
 }
 
 export function deleteAparicion(store: Stored, id: string): Stored {
@@ -116,11 +140,21 @@ export function deleteAparicion(store: Stored, id: string): Stored {
   const { entradaId } = store.apariciones[id]!;
   const apariciones = without(store.apariciones, (_, key) => key === id);
   const used = Object.values(apariciones).some((item) => item.entradaId === entradaId);
-  return {
+  return pruned({
     ...store,
     apariciones,
     entradas: used ? store.entradas : without(store.entradas, (_, key) => key === entradaId),
-  };
+    repaso: used ? store.repaso : without(store.repaso, (_, key) => key === entradaId),
+  });
+}
+
+/**
+ * An answer counts only while the word is due, so that the same card answered
+ * twice (two tabs, a double key press) does not move two boxes.
+ */
+export function answerReview(store: Stored, id: string, knew: boolean, now: Date): Stored {
+  if (!Object.hasOwn(store.repaso, id) || !isDue(store.repaso[id]!, now)) return store;
+  return { ...store, repaso: { ...store.repaso, [id]: answer(store.repaso[id]!, knew, now) } };
 }
 
 export function setEstados(store: Stored, changes: readonly EstadoChange[]): Stored {

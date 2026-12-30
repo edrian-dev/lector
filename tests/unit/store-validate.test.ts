@@ -25,6 +25,8 @@ describe('validateImport', () => {
   it('imports a v1 file, adding what v2 has', () => {
     const { glosarioUsuario: _glossary, ...v1 } = file();
     v1.version = 1;
+    delete v1.repaso;
+    delete v1.capitulos;
     v1.ajustes = { marcasVisibles: false };
     delete v1.apariciones.a1.tipo;
     expect(validateImport(v1)).toEqual({ ok: true, data: data() });
@@ -40,14 +42,16 @@ describe('validateImport', () => {
   });
 
   it('accepts what export produces', () => {
-    expect(file()).toMatchObject({ formato: 'lector-export', version: 2, exportado: '2026-02-02T00:00:00.000Z' });
+    expect(file()).toMatchObject({ formato: 'lector-export', version: 3, exportado: '2026-02-02T00:00:00.000Z' });
     expect(validateImport(file())).toEqual({ ok: true, data: data() });
   });
 
   it('migrates an older file', () => {
     const old = { ...file(), version: 0 };
     delete old.ajustes;
-    expect(validateImport(old)).toMatchObject({ ok: true, data: { version: 2, ajustes: { marcasVisibles: true } } });
+    delete old.repaso;
+    delete old.capitulos;
+    expect(validateImport(old)).toMatchObject({ ok: true, data: { version: 3, ajustes: { marcasVisibles: true } } });
   });
 
   it.each([null, 3, 'x', [], {}])('rejects %o without throwing', (value) => {
@@ -56,7 +60,7 @@ describe('validateImport', () => {
 
   it('rejects an unknown format and a future version', () => {
     expect(errorsOf({ ...file(), formato: 'otro' })).toContain('formato');
-    expect(errorsOf({ ...file(), version: 3 })).toContain('versión');
+    expect(errorsOf({ ...file(), version: 4 })).toContain('versión');
   });
 
   const broken: [string, (value: any) => void, string][] = [

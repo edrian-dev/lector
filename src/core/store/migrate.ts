@@ -1,8 +1,9 @@
 // Brings a stored document up to the current version. Every step is pure.
+import { initialProgress } from '../review/leitner';
 import { DEFAULT_SHORTCUTS } from '../shortcuts';
 import type { Stored } from './types';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 type Data = Record<string, unknown>;
 export type Migration = (data: Data) => Data;
@@ -33,6 +34,21 @@ export const MIGRATIONS: readonly Migration[] = [
         : places,
       ajustes: isRecord(settings) ? { atajos: structuredClone(DEFAULT_SHORTCUTS), ...settings } : settings,
       glosarioUsuario: isRecord(data['glosarioUsuario']) ? data['glosarioUsuario'] : {},
+    };
+  },
+  // 2: nothing was reviewed yet. Every word starts in box 1, due on the local
+  // day it was saved. A word without a date is left for validation to report.
+  (data) => {
+    const words = isRecord(data['entradas']) ? data['entradas'] : {};
+    return {
+      ...data,
+      repaso: Object.fromEntries(
+        Object.entries(words).flatMap(([id, word]) => {
+          const creada = new Date(isRecord(word) ? String(word['creada']) : '');
+          return Number.isNaN(creada.getTime()) ? [] : [[id, initialProgress(creada)]];
+        }),
+      ),
+      capitulos: {},
     };
   },
 ];

@@ -1,7 +1,8 @@
 // The contract of the store. The service worker is its only writer.
+import type { Stats } from '../core/review/leitner';
 import type { Action, Shortcut, Shortcuts } from '../core/shortcuts';
 import type { EstadoChange, SaveInput, TermInput } from '../core/store/reducers';
-import type { Aparicion, Entrada } from '../core/store/types';
+import type { Aparicion, Entrada, Stored } from '../core/store/types';
 import type { ExportFile } from '../core/store/validate';
 
 export type StoreRequest =
@@ -19,7 +20,11 @@ export type StoreRequest =
   | { type: 'store:delete-term'; termino: string }
   | { type: 'store:hide-term'; termino: string; oculto: boolean }
   | { type: 'store:export' }
-  | { type: 'store:import'; data: unknown };
+  | { type: 'store:import'; data: unknown }
+  | { type: 'vocab:list' }
+  // `now` is the moment of the page that asks, as an ISO timestamp.
+  | { type: 'review:get'; now: string }
+  | { type: 'review:answer'; entradaId: string; sabia: boolean; now: string };
 
 /** What one chapter needs. */
 export interface PathView {
@@ -28,7 +33,12 @@ export interface PathView {
   marcasVisibles: boolean;
 }
 
+export type Vocabulary = Pick<Stored, 'entradas' | 'apariciones' | 'repaso' | 'capitulos'>;
+
 export interface Responses {
+  'vocab:list': Vocabulary;
+  'review:get': { cola: string[]; stats: Stats };
+  'review:answer': object;
   'store:get-for-path': PathView;
   'store:save': { entradaId: string; aparicionId: string };
   'store:edit': object;
@@ -56,7 +66,7 @@ export interface OpenOptionsRequest {
 
 export function isStoreRequest(message: unknown): message is StoreRequest {
   const type = (message as { type?: unknown } | null)?.type;
-  return typeof type === 'string' && type.startsWith('store:');
+  return typeof type === 'string' && /^(store|vocab|review):/.test(type);
 }
 
 /** Sends a request to the worker and fails loudly when it could not be done. */

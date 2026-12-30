@@ -1,6 +1,8 @@
 // What is saved. One document under one key of chrome.storage.local.
 
+import type { Titles } from '../book';
 import type { UserTerm } from '../glossary';
+import type { Progreso } from '../review/leitner';
 import type { Shortcuts } from '../shortcuts';
 
 export const STORAGE_KEY = 'lector';
@@ -49,12 +51,16 @@ export interface Ajustes {
 }
 
 export interface Stored {
-  version: 2;
+  version: 3;
   entradas: Record<string, Entrada>;
   apariciones: Record<string, Aparicion>;
   ajustes: Ajustes;
   /** Kept apart from the packaged glossary, so it survives updates. */
   glosarioUsuario: Record<string, UserTerm>;
+  /** Review progress, one per entry, under the id of the entry. */
+  repaso: Record<string, Progreso>;
+  /** Titles of the chapters with saved words, by pathname. Optional. */
+  capitulos: Record<string, Titles>;
 }
 
 export const CONTEXT_LENGTH = 32;
@@ -72,4 +78,6 @@ export const LIMITS = {
   apariciones: 20_000,
   variantes: 30,
   glosario: 5_000,
+  // The page title, before it is split.
+  titulo: 2048,
 } as const;

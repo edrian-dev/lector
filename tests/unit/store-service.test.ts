@@ -101,7 +101,7 @@ describe('store service, version 2', () => {
   it('writes an older document back upgraded the first time it is read', async () => {
     const { service, value, writes } = setup({ version: 1, entradas: {}, apariciones: {}, ajustes: { marcasVisibles: false } });
     await service.handle({ type: 'store:get-settings' });
-    expect(value()).toMatchObject({ version: 2, glosarioUsuario: {}, ajustes: { marcasVisibles: false } });
+    expect(value()).toMatchObject({ version: 3, glosarioUsuario: {}, ajustes: { marcasVisibles: false } });
     await service.handle({ type: 'store:get-settings' });
     expect(writes()).toBe(1);
   });

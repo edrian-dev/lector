@@ -242,7 +242,15 @@ byId('clear').addEventListener('click', () => {
     'Borrar definitivamente',
     async () => {
       const { ajustes } = await read();
-      const empty: Stored = { version: 2, entradas: {}, apariciones: {}, ajustes, glosarioUsuario: {} };
+      const empty: Stored = {
+        version: 3,
+        entradas: {},
+        apariciones: {},
+        ajustes,
+        glosarioUsuario: {},
+        repaso: {},
+        capitulos: {},
+      };
       await send({ type: 'store:import', data: toExport(empty, new Date().toISOString()) });
     },
   );

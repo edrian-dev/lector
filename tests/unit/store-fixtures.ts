@@ -1,4 +1,5 @@
 // Invented data shared by the store tests.
+import { initialProgress } from '../../src/core/review/leitner';
 import { DEFAULT_SHORTCUTS } from '../../src/core/shortcuts';
 import type { Aparicion, Entrada, Stored } from '../../src/core/store/types';
 
@@ -32,9 +33,11 @@ export const stored = (
   apariciones: Aparicion[] = [],
   marcasVisibles = true,
 ): Stored => ({
-  version: 2,
+  version: 3,
   entradas: Object.fromEntries(entradas.map((item) => [item.id, item])),
   apariciones: Object.fromEntries(apariciones.map((item) => [item.id, item])),
   ajustes: { marcasVisibles, atajos: DEFAULT_SHORTCUTS },
   glosarioUsuario: {},
+  repaso: Object.fromEntries(entradas.map((item) => [item.id, initialProgress(new Date(item.creada))])),
+  capitulos: {},
 });

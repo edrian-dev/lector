@@ -1,6 +1,7 @@
 // The only writer of the stored document. Requests run one at a time, so two
 // tabs can never overwrite each other's changes.
 import { glossaryKey } from '../core/glossary';
+import { dueQueue, stats } from '../core/review/leitner';
 import { ACTIONS, validateShortcut } from '../core/shortcuts';
 import { migrate, VERSION } from '../core/store/migrate';
 import * as reducers from '../core/store/reducers';
@@ -15,6 +16,16 @@ export interface Backend extends reducers.Ids {
 
 export interface StoreService {
   handle<R extends StoreRequest>(request: R): Promise<Answer<R['type']>>;
+}
+
+/**
+ * The moment a review happens is the one of the page that shows the card, so
+ * that what the user sees and what is scheduled agree on which day it is.
+ */
+function moment(value: unknown): Date {
+  const now = new Date(typeof value === 'string' ? value : Number.NaN);
+  if (Number.isNaN(now.getTime())) throw new Error('Fecha no válida.');
+  return now;
 }
 
 function apply(
@@ -90,6 +101,18 @@ function apply(
       const result = validateImport(request.data);
       if (!result.ok) throw new Error(result.errores.join('\n'));
       return { store: reducers.replaceAll(store, result.data) };
+    }
+    case 'vocab:list': {
+      const { entradas, apariciones, repaso, capitulos } = store;
+      return { store, reply: { entradas, apariciones, repaso, capitulos } };
+    }
+    case 'review:get': {
+      const now = moment(request.now);
+      return { store, reply: { cola: dueQueue(store, now), stats: stats(store, now) } };
+    }
+    case 'review:answer': {
+      if (typeof request.sabia !== 'boolean') throw new Error('Respuesta no válida.');
+      return { store: reducers.answerReview(store, String(request.entradaId), request.sabia, moment(request.now)) };
     }
     default:
       throw new Error('Petición desconocida.');

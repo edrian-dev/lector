@@ -1,6 +1,8 @@
 // Strict validation of anything that enters the store from outside. It never
 // throws, and its messages are shown to the user.
+import { TITLE_LIMIT } from '../book';
 import { glossaryKey } from '../glossary';
+import { isDate } from '../review/leitner';
 import { ACTIONS, validateShortcut, type Shortcuts } from '../shortcuts';
 import { migrate, VERSION } from './migrate';
 import type { SaveInput, TermInput } from './reducers';
@@ -16,8 +18,18 @@ export interface ExportFile extends Stored {
 export type ImportResult = { ok: true; data: Stored } | { ok: false; errores: string[] };
 
 export function toExport(store: Stored, exportado: string): ExportFile {
-  const { version, entradas, apariciones, ajustes, glosarioUsuario } = store;
-  return { formato: EXPORT_FORMAT, version, exportado, entradas, apariciones, ajustes, glosarioUsuario };
+  const { version, entradas, apariciones, ajustes, glosarioUsuario, repaso, capitulos } = store;
+  return {
+    formato: EXPORT_FORMAT,
+    version,
+    exportado,
+    entradas,
+    apariciones,
+    ajustes,
+    glosarioUsuario,
+    repaso,
+    capitulos,
+  };
 }
 
 const MAX_ERRORS = 20;
@@ -72,6 +84,23 @@ const APARICION: Record<string, Check> = {
   estado: oneOf(ESTADOS),
 };
 
+const counter: Check = (value) =>
+  Number.isSafeInteger(value) && (value as number) >= 0 ? null : 'debe ser un número entero no negativo';
+
+const PROGRESO: Record<string, Check> = {
+  caja: (value) => ([1, 2, 3, 4, 5].includes(value as number) ? null : 'debe ser un número del 1 al 5'),
+  proximo: (value) => (typeof value === 'string' && isDate(value) ? null : 'debe ser una fecha AAAA-MM-DD'),
+  ultima: (value) => (value === null ? null : date(value)),
+  aciertos: counter,
+  fallos: counter,
+  aprendida: (value) => (typeof value === 'boolean' ? null : 'debe ser verdadero o falso'),
+};
+
+const TITULOS: Record<string, Check> = {
+  libro: text(TITLE_LIMIT),
+  capitulo: text(TITLE_LIMIT),
+};
+
 function fields(value: unknown, shape: Record<string, Check>, where: string, errors: string[]): void {
   if (!isRecord(value)) {
     errors.push(`${where}: debe ser un objeto.`);
@@ -114,7 +143,11 @@ export function saveInputErrors(input: SaveInput): string[] {
   const { termino, formaBase, significado, nota, origen } = ENTRADA;
   const { pathname, exacto, prefijo, sufijo, tipo } = APARICION;
   const shape = { termino, formaBase, significado, nota, origen, pathname, exacto, prefijo, sufijo };
-  const known = Object.hasOwn(input, 'tipo') ? { ...shape, tipo } : shape;
+  const known = {
+    ...shape,
+    ...(Object.hasOwn(input, 'tipo') ? { tipo } : {}),
+    ...(Object.hasOwn(input, 'titulo') ? { titulo: text(LIMITS.titulo) } : {}),
+  };
   fields(input, known as Record<string, Check>, 'Palabra', errors);
   if (input.tipo === 'imagen' && (input.prefijo || input.sufijo)) {
     errors.push('Palabra: una imagen no tiene contexto.');
@@ -214,6 +247,33 @@ function userTerms(record: unknown, errors: string[]): void {
   }
 }
 
+/** Every word has its progress, and no progress is without its word. */
+function progressRecords(data: Stored, errors: string[]): void {
+  for (const [key, value] of Object.entries(data.repaso)) {
+    if (errors.length > MAX_ERRORS) return;
+    if (!Object.hasOwn(data.entradas, key)) errors.push(`repaso.${key}: la palabra no existe.`);
+    else fields(value, PROGRESO, `repaso.${key}`, errors);
+  }
+  for (const key of Object.keys(data.entradas)) {
+    if (errors.length > MAX_ERRORS) return;
+    if (!Object.hasOwn(data.repaso, key)) errors.push(`entradas.${key}: no tiene progreso de repaso.`);
+  }
+}
+
+function titles(record: Stored['capitulos'], errors: string[]): void {
+  const items = Object.entries(record);
+  if (items.length > LIMITS.apariciones) {
+    errors.push(`«capitulos» supera el máximo de ${LIMITS.apariciones} elementos.`);
+    return;
+  }
+  for (const [key, value] of items) {
+    if (errors.length > MAX_ERRORS) return;
+    const problem = pathname(key);
+    if (problem) errors.push(`capitulos.${key}: la ruta ${problem}.`);
+    fields(value, TITULOS, `capitulos.${key}`, errors);
+  }
+}
+
 function check(json: unknown): { data?: Stored; errors: string[] } {
   const errors: string[] = [];
   if (!isRecord(json)) return { errors: ['El archivo no contiene un objeto JSON.'] };
@@ -227,12 +287,14 @@ function check(json: unknown): { data?: Stored; errors: string[] } {
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0 || version > VERSION) {
     return { errors: [`La versión del archivo (${String(version)}) no es compatible.`] };
   }
-  const known = ['version', 'entradas', 'apariciones', 'ajustes', 'glosarioUsuario'];
+  // Progress and titles came with version 3; an older file cannot hold them.
+  const added = version >= 3 ? ['repaso', 'capitulos'] : [];
+  const known = ['version', 'entradas', 'apariciones', 'ajustes', 'glosarioUsuario', ...added];
   for (const key of Object.keys(rest)) {
     if (!known.includes(key)) errors.push(`Campo desconocido «${key}».`);
   }
   // An older file may lack what a migration adds, but must hold its words.
-  for (const name of ['entradas', 'apariciones', ...(version === VERSION ? ['glosarioUsuario'] : [])]) {
+  for (const name of ['entradas', 'apariciones', ...(version >= 2 ? ['glosarioUsuario'] : []), ...added]) {
     if (!isRecord(rest[name])) errors.push(`«${name}» debe ser un objeto.`);
   }
   if (errors.length > 0) return { errors };
@@ -252,6 +314,8 @@ function check(json: unknown): { data?: Stored; errors: string[] } {
   if (errors.length > 0) return { errors };
   shortcuts(data.ajustes.atajos, errors);
   userTerms(data.glosarioUsuario, errors);
+  progressRecords(data, errors);
+  titles(data.capitulos, errors);
   for (const { id, tipo, estado, prefijo, sufijo } of Object.values(data.apariciones)) {
     if (errors.length > MAX_ERRORS) break;
     if (tipo === 'imagen' && (estado !== 'sin-ancla' || prefijo || sufijo)) {

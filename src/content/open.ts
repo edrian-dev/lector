@@ -4,9 +4,10 @@ import { normalizeHeadword } from '../core/dictionary';
 import type { Lookup } from '../core/lookup';
 import { PHRASE_LIMIT, type PhraseResult } from '../core/phrase';
 import { termSpan } from '../core/store/span';
+import { LIMITS } from '../core/store/types';
 import type { SaveInput } from '../core/store/reducers';
 import type { LookupRequest, LookupResponse, PhraseRequest, PhraseResponse, SearchRequest } from '../shared/messages';
-import { send, type OpenOptionsRequest } from '../shared/store-messages';
+import { send, type OpenVocabularyRequest } from '../shared/store-messages';
 import { showToast } from '../ui/card';
 import { phraseContent } from '../ui/phrase';
 import { el, resultContent, sentenceParagraph, type EditTerm } from '../ui/render';
@@ -36,6 +37,9 @@ async function ask<R extends LookupResponse | PhraseResponse>(
   );
 }
 
+/** Names the chapter and the book; read together with the path. */
+const pageTitle = () => document.title.slice(0, LIMITS.titulo);
+
 export function createOpener(marks: Marks, hideCard: () => void) {
   let tooltip: Tooltip | undefined;
   marks.onRepaint(() => tooltip?.refresh());
@@ -58,8 +62,8 @@ export function createOpener(marks: Marks, hideCard: () => void) {
         await send({ type: 'store:delete-aparicion', aparicionId });
         await marks.refresh();
       },
-      openOptions() {
-        const request: OpenOptionsRequest = { type: 'options:open' };
+      openWords() {
+        const request: OpenVocabularyRequest = { type: 'page:vocabulary' };
         void chrome.runtime?.sendMessage(request);
       },
       openSearch() {
@@ -75,6 +79,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
     // The context is copied now, as text: the paragraph may be rewritten
     // before the user decides to save.
     const pathname = location.pathname;
+    const titulo = pageTitle();
     const place = snapshot(root, range);
     const build = (choice: Choice): SaveInput => {
       if (!place) throw new Error('No block around the word');
@@ -87,7 +92,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
         place.start + span.start - offsetInSentence,
         place.start + span.end - offsetInSentence,
       );
-      return { ...choice, ...context, pathname };
+      return { ...choice, ...context, pathname, titulo };
     };
     tooltip = openTooltip({
       kind: 'palabra',
@@ -112,6 +117,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
   function search(root: Element): void {
     hideCard();
     const pathname = location.pathname;
+    const titulo = pageTitle();
     let typed = '';
     // A word read in an image: no context, and never marked.
     const images = port(null, (choice) => ({
@@ -120,6 +126,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
       prefijo: '',
       sufijo: '',
       pathname,
+      titulo,
       tipo: 'imagen',
     }));
     tooltip = openTooltip({
@@ -158,6 +165,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
     if ('error' in found) return refuse(found.error === 'varios-bloques' ? MANY_BLOCKS : TOO_LONG, root, selection);
     const { exacto, text, start, end, range } = found;
     const pathname = location.pathname;
+    const titulo = pageTitle();
     const context = contextAt(text, start, end);
     tooltip = openTooltip({
       kind: 'frase',
@@ -171,6 +179,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
         termino: normalizeHeadword(exacto),
         ...context,
         pathname,
+        titulo,
       })),
       intro: [
         sentenceParagraph(found.oracion, exacto, found.offsetInSentence),

@@ -84,8 +84,9 @@ chrome.runtime.onMessage.addListener(
       void store.handle(message).then(sendResponse);
       return true;
     }
-    if ((message as { type?: unknown } | null)?.type === 'options:open') {
-      void chrome.runtime.openOptionsPage();
+    if ((message as { type?: unknown } | null)?.type === 'page:vocabulary') {
+      // Opening a tab of our own page needs no permission.
+      void chrome.tabs.create({ url: chrome.runtime.getURL('vocabulario.html') });
       return false;
     }
     let task: (sources: Sources) => Promise<object>;

@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lector: mis palabras</title>
+    <title>Lector: opciones</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main>
-      <h1>Mis palabras</h1>
-      <p class="muted">Se guardan solo en este navegador. Haz copias con «Exportar JSON».</p>
+      <h1>Opciones de Lector</h1>
+      <p class="muted">Lo guardado está solo en este navegador. Haz copias con «Exportar JSON».</p>
+      <p><a href="vocabulario.html">Mis palabras: lista, repaso y estadísticas</a></p>
 
       <div class="toolbar">
         <label><input type="checkbox" id="visible" /> Mostrar marcas en el libro</label>
@@ -27,8 +28,6 @@
           <button type="button" id="confirm-no">Cancelar</button>
         </div>
       </section>
-
-      <div id="list"></div>
 
       <section id="glossary" aria-labelledby="glossary-title">
         <h2 id="glossary-title">Glosario</h2>

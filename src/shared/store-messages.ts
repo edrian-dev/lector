@@ -60,8 +60,9 @@ export type Answer<T extends StoreRequest['type']> =
   | ({ ok: true } & Responses[T])
   | { ok: false; error: string };
 
-export interface OpenOptionsRequest {
-  type: 'options:open';
+/** Opens the vocabulary page from a content script. */
+export interface OpenVocabularyRequest {
+  type: 'page:vocabulary';
 }
 
 export function isStoreRequest(message: unknown): message is StoreRequest {

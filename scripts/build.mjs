@@ -72,7 +72,11 @@ const common = {
   minify: !dev,
   legalComments: 'none',
   logLevel: 'warning',
-  define: { LECTOR_DEV: String(dev) },
+  define: {
+    LECTOR_DEV: String(dev),
+    // Development links lead to the local fixture (scripts/serve.mjs).
+    LECTOR_READER_ORIGIN: JSON.stringify(dev ? 'http://localhost:5179' : 'https://learning.oreilly.com'),
+  },
 };
 
 await build({
@@ -95,7 +99,20 @@ await build({
   outfile: path.join(outDir, 'options.js'),
   format: 'iife',
 });
-for (const file of ['content/content.css', 'options/options.html', 'options/options.css']) {
+await build({
+  ...common,
+  entryPoints: [path.join(root, 'src/vocab/main.ts')],
+  outfile: path.join(outDir, 'vocabulario.js'),
+  format: 'iife',
+});
+const pages = [
+  'content/content.css',
+  'options/options.html',
+  'options/options.css',
+  'vocab/vocabulario.html',
+  'vocab/vocabulario.css',
+];
+for (const file of pages) {
   await copyFile(path.join(root, 'src', file), path.join(outDir, path.basename(file)));
 }
 

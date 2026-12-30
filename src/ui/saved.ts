@@ -27,7 +27,7 @@ export interface SavePort {
   save(choice: Choice): Promise<void>;
   edit(entradaId: string, significado: string, nota: string): Promise<void>;
   remove(aparicionId: string): Promise<void>;
-  openOptions(): void;
+  openWords(): void;
   /** Opens the search for a word that is not in the text. */
   openSearch(): void;
 }
@@ -115,8 +115,8 @@ export function createSavePanel(
   const form = el('div', { class: 'save' });
   const openButton = button('Guardar palabra');
   const searchButton = el('button', { type: 'button', class: 'link search-open' }, 'Buscar');
-  const optionsButton = el('button', { type: 'button', class: 'link' }, 'Mis palabras');
-  const bar = el('div', { class: 'actions' }, openButton, searchButton, optionsButton);
+  const wordsButton = el('button', { type: 'button', class: 'link' }, 'Mis palabras');
+  const bar = el('div', { class: 'actions' }, openButton, searchButton, wordsButton);
   searchButton.addEventListener('click', () => port.openSearch());
   openButton.hidden = true;
 
@@ -196,7 +196,7 @@ export function createSavePanel(
     if (adding) adding.value = chosen.dataset['significado'] ?? '';
   });
 
-  optionsButton.addEventListener('click', () => port.openOptions());
+  wordsButton.addEventListener('click', () => port.openWords());
 
   function itemView({ entrada, aparicion, painted }: SavedItem): HTMLElement {
     const view = el(

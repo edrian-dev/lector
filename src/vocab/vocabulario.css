@@ -1,0 +1,40 @@
+/* Base colours, buttons and lists come from options.css. */
+[hidden] { display: none !important; }
+a { color: var(--accent); }
+nav button[aria-current='page'] { background: var(--accent); color: var(--bg); }
+select, input[type='search'] {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  max-width: 100%;
+}
+select:disabled { color: var(--muted); }
+#scope select { max-width: 280px; }
+ul.places { margin: 6px 0 0; padding: 0; list-style: none; }
+ul.places li { margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+ul.places .row { margin: 6px 0; }
+.confirm { color: var(--danger); }
+mark { background: transparent; color: var(--fg); font-weight: 700; text-decoration: underline; }
+
+#card { border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 8px 0; min-height: 180px; }
+#card h2 { margin: 4px 0 12px; font-size: 26px; }
+#card .context { font-size: 15px; }
+#card .answer { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+#card .answer .meaning { font-size: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  #card .answer { animation: reveal 180ms ease-out; }
+  @keyframes reveal {
+    from { opacity: 0; transform: rotateX(-25deg); }
+    to { opacity: 1; transform: none; }
+  }
+}
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#figures { display: grid; grid-template-columns: max-content max-content; gap: 4px 16px; }
+#figures dd { margin: 0; font-weight: 700; }
+table { border-collapse: collapse; }
+caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
+th, td { border: 1px solid var(--line); padding: 4px 12px; text-align: left; }

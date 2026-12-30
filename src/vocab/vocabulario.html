@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lector: mis palabras</title>
+    <link rel="stylesheet" href="options.css" />
+    <link rel="stylesheet" href="vocabulario.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Mis palabras</h1>
+      <p class="muted">Se guardan solo en este navegador. Las copias y los ajustes están en <a href="options.html">Opciones</a>.</p>
+
+      <nav class="toolbar" aria-label="Vistas">
+        <button type="button" data-view="list" aria-current="page">Lista</button>
+        <button type="button" data-view="review">Repaso</button>
+        <button type="button" data-view="stats">Estadísticas</button>
+      </nav>
+
+      <div class="toolbar" id="scope">
+        <label>Libro <select id="book"></select></label>
+        <label>Capítulo <select id="chapter"></select></label>
+      </div>
+
+      <p id="status" role="status"></p>
+
+      <section id="view-list" aria-label="Lista">
+        <div class="toolbar">
+          <label>Buscar <input type="search" id="search" autocomplete="off" /></label>
+          <label>Estado
+            <select id="state">
+              <option value="todas">Todas</option>
+              <option value="pendientes">Pendientes hoy</option>
+              <option value="aprendidas">Aprendidas</option>
+            </select>
+          </label>
+          <label>Orden
+            <select id="order">
+              <option value="fecha">Por fecha (recientes primero)</option>
+              <option value="termino">Por término</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted" id="count" aria-live="polite"></p>
+        <ul class="words" id="list"></ul>
+        <button type="button" id="more" hidden>Mostrar más</button>
+      </section>
+
+      <section id="view-review" aria-label="Repaso" hidden>
+        <p class="visually-hidden" id="announce" aria-live="polite"></p>
+        <div id="card"></div>
+        <p class="muted">Teclado: Espacio o Intro muestra la respuesta; 1 = no la sabía, 2 = la sabía.</p>
+      </section>
+
+      <section id="view-stats" aria-label="Estadísticas" hidden>
+        <dl id="figures"></dl>
+        <table id="boxes">
+          <caption>Palabras por caja</caption>
+          <thead>
+            <tr><th scope="col">Caja</th><th scope="col">Intervalo</th><th scope="col">Palabras</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </main>
+    <script src="vocabulario.js"></script>
+  </body>
+</html>

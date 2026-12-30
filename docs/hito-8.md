@@ -106,9 +106,9 @@ Pruebas eliminadas con el código que probaban: las de las candidatas, la elecci
 
 ## Pendientes y límites conocidos
 
-- **Nunca se ha llamado a la API real.** No están verificadas la aceptación del esquema, la calidad de las tarjetas, el tiempo de respuesta ni si 800 tokens bastan siempre con Haiku.
-- El cliente sigue esperando 15 s por intento. Con Sonnet u Opus, que piensan y escriben más que antes, podría quedarse corto y mostrar «Sin conexión con el modelo.».
-- **Nada de este hito está verificado en learning.oreilly.com.**
+- **Probado en learning.oreilly.com con la API real y Haiku 5.5, solo con tres palabras** (un verbo, un nombre propio y un sustantivo): la API acepta el esquema, la tarjeta llega en 2 a 3,5 s, la segunda consulta sale de la caché, «Ver diccionario» alterna las acepciones y el DOM del libro no cambia. No están verificados los errores reales, guardar desde la tarjeta, el modo oscuro en el sitio ni si 800 tokens bastan siempre con Haiku.
+- La tarjeta no cabe en la altura máxima del tooltip (360 px): al abrir se ven la traducción y la oración; el resto requiere desplazarse.
+- El cliente sigue esperando 15 s por intento. Con Sonnet u Opus, que piensan y escriben más que antes, podría quedarse corto y mostrar «Sin conexión con el modelo.». Sin probar.
 - No probado con lectores de pantalla reales.
 - La pronunciación la escribe el modelo y puede estar equivocada, como el resto de la tarjeta.
 - La palabra solo sale en negrita en los ejemplos cuando aparece tal como la consultaste (no en otras formas).

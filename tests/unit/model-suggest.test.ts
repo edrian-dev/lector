@@ -117,16 +117,23 @@ describe('createSuggester', () => {
     expect([asked.length, translated.length]).toEqual([0, 0]);
   });
 
-  it('answers and caches "no suggestion"', async () => {
-    const { run, asked } = setup({ chooser: async () => ({ indice: null }) });
+  const discarded = { estado: 'traducida', traduccion: 'destello', descartadas: true };
+
+  it('asks for a translation when no sense fits, and caches both answers', async () => {
+    const { run, asked, translated } = setup({ chooser: async () => ({ indice: null }) });
+    expect(await run()).toEqual(discarded);
+    expect(await run()).toEqual(discarded);
+    expect([asked.length, translated.length]).toEqual([1, 1]);
+  });
+
+  it('says only that no sense fits when the model cannot translate either', async () => {
+    const { run } = setup({ chooser: async () => ({ indice: null }), translator: async () => ({ traduccion: null }) });
     expect(await run()).toEqual({ estado: 'sin-eleccion' });
-    expect(await run()).toEqual({ estado: 'sin-eleccion' });
-    expect(asked).toHaveLength(1);
   });
 
   it('does not trust an index out of range, whatever the chooser says', async () => {
     const { run } = setup({ chooser: async () => ({ indice: 2 }) });
-    expect(await run()).toEqual({ estado: 'sin-eleccion' });
+    expect(await run()).toEqual(discarded);
   });
 
   it('turns a failure into a short status, and tries again next time', async () => {

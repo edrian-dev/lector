@@ -23,7 +23,9 @@
 
 ### Cuándo se pregunta
 
-Solo si la resolución local no tiene ninguna sección. Se omite si la frase supera **600** caracteres o la palabra **60**.
+Si la resolución local no tiene ninguna sección. Se omite si la frase supera **600** caracteres o la palabra **60**.
+
+Añadido después del hito: también cuando el diccionario sí tiene acepciones pero el modelo responde que ninguna encaja (por ejemplo, un nombre propio que coincide con una palabra común). En ese caso se hace una segunda llamada, y la traducción se muestra **encima** de las acepciones con la nota "Ninguna acepción del diccionario encaja en esta oración." Las acepciones se conservan. Una elección ilegible (rechazo, respuesta cortada) cuenta igual que "ninguna encaja" y también pide la traducción.
 
 ### La llamada
 

@@ -204,6 +204,23 @@ test('leaves a word found nowhere as before while the model is off', async () =>
   expect(await calls()).toEqual([]);
 });
 
+test('translates a word whose dictionary senses do not fit, above them', async () => {
+  await enable('sk-ant-invented-unfit-0005');
+  await consult('ledger', 'traducida');
+  await expect(suggested()).toHaveCount(0);
+  await expect(translation().locator('.discarded')).toHaveText(
+    'Ninguna acepción del diccionario encaja en esta oración.',
+  );
+  await expect(translation().locator('.sense')).toHaveText('fulgor <b>tenue</b> & breve');
+  // The senses stay, below what the model wrote.
+  await expect(dialogOf(reader).locator('.results > section').first()).toHaveAttribute('data-origen', 'modelo');
+  await expect(dialogOf(reader).locator('.sense')).toHaveCount(3);
+  expect(await calls()).toHaveLength(2);
+
+  await consult('ledger', 'traducida');
+  expect(await calls()).toHaveLength(2);
+});
+
 test('adds nothing when the model knows no translation', async () => {
   await enable('sk-ant-invented-mute-0003');
   await consult('zyglow', 'sin-eleccion');

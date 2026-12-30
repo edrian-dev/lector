@@ -55,12 +55,16 @@ export function markSuggestion(container: ParentNode, address: SenseAddress): st
  * `data-termino`, so saving it records a meaning of the user's own ('manual'),
  * never one from a dictionary.
  */
-export function translationSection(traduccion: string): HTMLElement {
+export function translationSection(traduccion: string, { descartadas = false } = {}): HTMLElement {
   const heading = 'Traducción del modelo';
   return el(
     'section',
     { 'data-origen': 'modelo' },
     el('p', { class: 'origin' }, heading),
+    // Why this is here although the dictionary did answer.
+    ...(descartadas
+      ? [el('p', { class: 'note discarded' }, 'Ninguna acepción del diccionario encaja en esta oración.')]
+      : []),
     radioGroup(heading, [{ text: traduccion, prefix: '', gloss: undefined }]),
     el('p', { class: 'note' }, 'Generada por el modelo, no viene del diccionario.'),
   );

@@ -2,7 +2,7 @@
 // Stands in for the Anthropic API in development builds and e2e tests, under
 // /fake-anthropic. Nothing here reaches the real one. How it behaves depends on
 // the key it is sent: one containing "bad" is refused, one containing "slow" is
-// answered late, and one containing "mute" knows no translation. A request for a
+// answered late, one containing "mute" knows no translation, and one containing "unfit" finds that no sense fits. A request for a
 // translation is told apart by the property its schema asks for. It remembers
 // the calls so that tests can count them.
 
@@ -101,7 +101,7 @@ export async function handleFake(request, response, pathname) {
 
   if (request.method === 'POST' && path === '/v1/messages') {
     const translating = body.output_config?.format?.schema?.properties?.traduccion;
-    const output = translating ? { traduccion: key.includes('mute') ? '' : TRANSLATION } : { indice: CHOSEN };
+    const output = translating ? { traduccion: key.includes('mute') ? '' : TRANSLATION } : { indice: key.includes('unfit') ? -1 : CHOSEN };
     return send(200, answer(body.model, output));
   }
   const model = /^\/v1\/models\/([\w-]+)$/.exec(path)?.[1];

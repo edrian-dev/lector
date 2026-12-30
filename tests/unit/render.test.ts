@@ -115,6 +115,15 @@ describe('translationSection', () => {
     expect(section.querySelector('.note')!.textContent).toBe('Generada por el modelo, no viene del diccionario.');
     expect(section.querySelector('.sense')!.textContent).toBe(written);
     expect(section.querySelector('b')).toBeNull();
+    expect(section.querySelector('.discarded')).toBeNull();
+  });
+
+  it('says so when the dictionary had senses and none fits', () => {
+    const section = translationSection(written, { descartadas: true });
+    expect(section.querySelector('.discarded')!.textContent).toBe(
+      'Ninguna acepción del diccionario encaja en esta oración.',
+    );
+    expect(section.querySelector('.sense')!.textContent).toBe(written);
   });
 
   it('can be chosen as the meaning, saved as nothing from a dictionary', async () => {

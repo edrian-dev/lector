@@ -15,6 +15,8 @@ export interface SenseAnswer {
   eleccion?: SenseAddress;
   /** Written by the model: the only text of its own that is shown. */
   traduccion?: string;
+  /** The dictionary had senses and the model found that none fits. */
+  descartadas?: true;
   mensaje?: string;
 }
 
@@ -78,7 +80,10 @@ export function createSuggester({ settings, hasKey, resolve, cache, chooser, tra
         onPending,
       );
       const chosen = candidates[index];
-      return chosen ? { estado: 'elegida', eleccion: chosen.direccion } : { estado: 'sin-eleccion' };
+      if (chosen) return { estado: 'elegida', eleccion: chosen.direccion };
+      // A name that is also a common word: the dictionary has it, but not this.
+      const answer = await translate({ palabra: query.palabra, oracion: resolution.oracion }, modelo, onPending);
+      return answer.estado === 'traducida' ? { ...answer, descartadas: true } : { estado: 'sin-eleccion' };
     } catch (error) {
       return { estado: 'error', mensaje: error instanceof ChooserError ? error.message : FAILED };
     }

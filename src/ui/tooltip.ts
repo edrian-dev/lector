@@ -219,8 +219,10 @@ export function openTooltip(options: TooltipOptions): Tooltip {
       if (text !== null) model.append(el('span', { class: 'offscreen' }, `Sugerida por el modelo: ${text}`));
     }
     if (answer.estado === 'traducida' && answer.traduccion) {
-      // Below the local "no result" message, which stays.
-      results.append(translationSection(answer.traduccion));
+      // Below the local "no result" message, which stays; but above senses
+      // that do not fit, so that it is seen without scrolling past them.
+      if (answer.descartadas) results.prepend(translationSection(answer.traduccion, { descartadas: true }));
+      else results.append(translationSection(answer.traduccion));
       model.append(el('span', { class: 'offscreen' }, `Traducción del modelo: ${answer.traduccion}`));
     }
     dialog.dataset['modelo'] = answer.estado;

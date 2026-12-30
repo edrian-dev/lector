@@ -53,18 +53,35 @@ Haz Option/Alt + clic en una palabra del libro. El tooltip muestra, en este orde
 - Cerrar: `Esc`, clic fuera o el botón ×.
 - Teclado: `Tab` recorre el tooltip, las flechas cambian de acepción y `Espacio` o `Enter` la eligen.
 
+## Frases
+
+Selecciona texto de un párrafo y pulsa `Alt/Option + Shift + L`. Se muestran las expresiones y palabras reconocidas; el significado de la frase lo escribes tú (no hay traducción automática). Con «Guardar frase» queda marcada como una palabra. Máximo 300 caracteres y un solo párrafo.
+
+## Buscar
+
+`Alt/Option + Shift + B`, o «Buscar» en el tooltip, para escribir una palabra o expresión, por ejemplo una que está en una imagen. Lo guardado así figura en «Mis palabras» como «En una imagen» y no se marca.
+
+## Copiar nota
+
+En una palabra guardada (tooltip u opciones), «Copiar nota» copia `término — significado`, la nota y el contexto corto. Pégalo tú en una nota de O'Reilly: la extensión nunca pega nada.
+
+## Atajos
+
+En «Opciones» → «Atajos», pulsa «Grabar» y la combinación nueva. Exige Alt, Control o Comando. «Restablecer» vuelve a `L`, `B` y `M` con Alt + Mayús.
+
 ## Palabras guardadas
 
 - **Guardar:** «Guardar palabra» en el tooltip. El significado se rellena con la acepción elegida y se puede editar, con una nota opcional.
 - **Marcas:** el lugar guardado queda subrayado. Pasa el puntero para ver el significado; Option/Alt + clic para editar o borrar.
-- **Ocultar o mostrar:** `Alt/Option + Shift + M`.
+- **Ocultar o mostrar:** `Alt/Option + Shift + M` (configurable).
 - **Mis palabras:** enlace del tooltip o «Opciones» de la extensión. Lista por capítulo, exportar e importar en JSON (importar reemplaza todo) y borrar todo.
 
 Se marca solo cuando el texto guardado aparece una única vez en el capítulo. Si no, «Mis palabras» lo señala como ambiguo o no localizado.
 
 ## Glosario y diccionario
 
-- Glosario: edita [`data/glosario.json`](data/glosario.json) (formato en [`data/README.md`](data/README.md)), compila y recarga la extensión.
+- Tu glosario: «Añadir al glosario» o «Editar en el glosario» en el tooltip, o la sección «Glosario» de opciones. Tus términos ganan a los incluidos, viajan en la exportación y se conservan al actualizar la extensión; al quitarla se borran, así que exporta antes.
+- Glosario incluido: edita [`data/glosario.json`](data/glosario.json) (formato en [`data/README.md`](data/README.md)), compila y recarga la extensión.
 - Diccionario: `pnpm build` genera `dict/s_<prefijo>.json`, `dict/INDEX.json` y `dict/ATTRIBUTION.json` a partir de `data/generated/dictionary.json`. Para otro archivo con el mismo formato: `node scripts/build.mjs --dictionary=<ruta>`.
 - Los datos del diccionario son CC BY-SA 4.0 ([`data/LICENSE-DATOS.md`](data/LICENSE-DATOS.md)); el glosario es texto propio y no está bajo esa licencia. El tooltip muestra el crédito y el desplegable **Fuentes**.
 
@@ -77,4 +94,4 @@ No modifica el contenido del libro.
 ## Documentación
 
 - [`docs/paso-0-hallazgos.md`](docs/paso-0-hallazgos.md): investigación del lector.
-- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md) y [`docs/hito-3.md`](docs/hito-3.md): decisiones, problemas y pendientes.
+- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md) y [`docs/hito-4.md`](docs/hito-4.md): decisiones, problemas y pendientes.

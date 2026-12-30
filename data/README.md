@@ -20,6 +20,8 @@ Glosario técnico propio. Es una lista; cada entrada tiene exactamente estos cam
 - Cambia `revisado` a `true` cuando hayas revisado la entrada; así desaparece el aviso «Pendiente de revisión».
 - El build falla con un mensaje si una entrada está mal formada. Después de editar, compila y recarga la extensión.
 
+Este archivo es el glosario **incluido** en la extensión. Lo que cada usuario añade, corrige u oculta desde la interfaz se guarda aparte, en `chrome.storage.local`, y tiene prioridad: actualizar este archivo no cambia una entrada que el usuario haya sobrescrito, salvo para sumarle variantes nuevas.
+
 ## `dictionary-dev.json`
 
 Diccionario de prueba, escrito a mano; lo usan `build:dev` y las pruebas. Tiene el mismo formato que `generated/dictionary.json`:

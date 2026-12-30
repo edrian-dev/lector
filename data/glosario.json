@@ -282,5 +282,60 @@
     "explicacion": "Volver a la versión o al estado anterior cuando un cambio sale mal.",
     "ejemplo": "The release broke the search, so we did a rollback.",
     "revisado": false
+  },
+  {
+    "termino": "middleware",
+    "variantes": [
+      "middlewares"
+    ],
+    "explicacion": "Software que queda en medio de otras piezas y les resuelve tareas comunes, como comunicarse, identificar usuarios o anotar lo que pasa.",
+    "ejemplo": "The middleware checks who is calling before the request reaches the booking service.",
+    "revisado": false
+  },
+  {
+    "termino": "workaround",
+    "variantes": [
+      "workarounds"
+    ],
+    "explicacion": "Una forma de esquivar un problema para poder seguir, sin arreglarlo de verdad.",
+    "ejemplo": "Restarting the printer every morning was our workaround until the fix arrived.",
+    "revisado": false
+  },
+  {
+    "termino": "out of the box",
+    "variantes": [
+      "out-of-the-box"
+    ],
+    "explicacion": "Lo que algo ya hace recién instalado, sin configurar ni programar nada más.",
+    "ejemplo": "The new router encrypts traffic out of the box.",
+    "revisado": false
+  },
+  {
+    "termino": "upfront",
+    "variantes": [
+      "up front",
+      "up-front"
+    ],
+    "explicacion": "Por adelantado, antes de empezar. En diseño o costos: lo que se decide o se paga al principio.",
+    "ejemplo": "A little upfront design saved the team weeks of rework.",
+    "revisado": false
+  },
+  {
+    "termino": "overhead",
+    "variantes": [
+      "overheads"
+    ],
+    "explicacion": "El trabajo o los recursos extra que se gastan para que algo funcione, aparte de la tarea útil en sí.",
+    "ejemplo": "Splitting the job into tiny tasks added more overhead than speed.",
+    "revisado": false
+  },
+  {
+    "termino": "bottleneck",
+    "variantes": [
+      "bottlenecks"
+    ],
+    "explicacion": "La parte más lenta, que limita la velocidad de todo lo demás.",
+    "ejemplo": "The single checkout desk was the bottleneck of the whole shop.",
+    "revisado": false
   }
 ]

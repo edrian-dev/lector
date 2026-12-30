@@ -53,6 +53,16 @@ Haz Option/Alt + clic en una palabra del libro. El tooltip muestra, en este orde
 - Cerrar: `Esc`, clic fuera o el botón ×.
 - Teclado: `Tab` recorre el tooltip, las flechas cambian de acepción y `Espacio` o `Enter` la eligen.
 
+## Modelo (opcional)
+
+Un modelo Claude puede señalar cuál de las acepciones mostradas encaja en la frase. No traduce ni escribe nada. Está desactivado de serie.
+
+1. Crea una clave de API en la consola de Anthropic. El uso se cobra en esa cuenta.
+2. En «Opciones» → «Modelo (opcional)», guarda la clave, pulsa «Probar clave» (no tiene coste) y activa la casilla.
+3. Elige el modelo: Haiku 5.5 (por defecto), Sonnet 5.6 u Opus 5.6 (exige que la cuenta conserve los datos 30 días).
+
+Usa `dist/`: una compilación de desarrollo (`dist-dev/`) nunca llama a Anthropic, sino a un imitador local. Detalles en [`docs/hito-6.md`](docs/hito-6.md).
+
 ## Frases
 
 Selecciona texto de un párrafo y pulsa `Alt/Option + Shift + L`. Se muestran las expresiones y palabras reconocidas; el significado de la frase lo escribes tú (no hay traducción automática). Con «Guardar frase» queda marcada como una palabra. Máximo 300 caracteres y un solo párrafo.
@@ -104,15 +114,23 @@ Se marca solo cuando el texto guardado aparece una única vez en el capítulo. S
 
 ## Privacidad y datos
 
-Sin IA ni traductores y sin envío de datos: el diccionario va dentro de la extensión.
-El único permiso es `storage`. No modifica el contenido del libro.
+De serie no se envía nada: el diccionario va dentro de la extensión. No modifica el contenido del libro.
 
-- **Qué se guarda:** las palabras y frases con tu significado y nota; de cada lugar, la ruta del capítulo, el texto elegido y hasta 32 caracteres a cada lado (nunca párrafos); los títulos del capítulo y del libro; el progreso del repaso; tu glosario y los ajustes.
+**Con el modelo activado** (opcional, ver arriba), cada consulta nueva de una palabra envía a Anthropic **la palabra, su frase y las acepciones mostradas**, con tu propia clave. No se envía el capítulo, la dirección de la página ni tus palabras guardadas (un término de tu glosario evita la consulta). Lo que Anthropic haga con esos datos depende de las condiciones de tu cuenta.
+
+Permisos:
+
+- `storage`: guardar tus palabras y ajustes.
+- `https://api.anthropic.com/*`: para que el service worker pueda llamar a la API de Claude cuando tú activas el modelo. No da acceso a ninguna otra página ni se usa mientras está desactivado. Chrome lo muestra al instalar o actualizar la extensión.
+
+Datos:
+
+- **Qué se guarda:** las palabras y frases con tu significado y nota; de cada lugar, la ruta del capítulo, el texto elegido y hasta 32 caracteres a cada lado (nunca párrafos); los títulos del capítulo y del libro; el progreso del repaso; tu glosario y los ajustes. Con el modelo, además, tu clave de API (**sin cifrar**, ilegible para las páginas y el content script) y una caché de respuestas identificadas por hash, sin texto del libro.
 - **Dónde:** en `chrome.storage.local` de este navegador. No se sincroniza.
-- **Borrado:** quitar la extensión borra todos los datos.
-- **Copias:** exporta de vez en cuando desde «Opciones». El archivo JSON contiene todo lo anterior sin cifrar.
+- **Borrado:** quitar la extensión borra todos los datos. La clave y la caché también se pueden borrar desde «Opciones».
+- **Copias:** exporta de vez en cuando desde «Opciones». El archivo JSON contiene tus palabras, progreso, glosario y ajustes sin cifrar; **no** contiene la clave ni la caché.
 
 ## Documentación
 
 - [`docs/paso-0-hallazgos.md`](docs/paso-0-hallazgos.md): investigación del lector.
-- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md), [`docs/hito-4.md`](docs/hito-4.md) y [`docs/hito-5.md`](docs/hito-5.md): decisiones, problemas y pendientes.
+- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md), [`docs/hito-4.md`](docs/hito-4.md), [`docs/hito-5.md`](docs/hito-5.md) y [`docs/hito-6.md`](docs/hito-6.md): decisiones, problemas y pendientes.

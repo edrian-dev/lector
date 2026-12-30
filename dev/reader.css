@@ -117,3 +117,30 @@ body.theme-dark #fixture-controls {
 .orm-ChapterReader-readerContainer .fixture-narrow {
   width: 5.5em;
 }
+
+/* The reader's selection menu, at its measured size. */
+[data-testid='enhancedAnnotatable'] {
+  position: relative;
+}
+
+[data-testid='annotatable-add-popup'] {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  box-sizing: border-box;
+  width: 408px;
+  height: 43px;
+  align-items: center;
+  justify-content: space-around;
+  border: 1px solid #c9ced6;
+  border-radius: 8px;
+  background: #fff;
+  font: 11px system-ui, sans-serif;
+}
+
+.fixture-note {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 4;
+}

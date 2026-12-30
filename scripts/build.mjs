@@ -1,5 +1,6 @@
 // Builds the extension into dist/ (production) or dist-dev/ (with --dev).
 // Usage: node scripts/build.mjs [--dev] [--dictionary=<path to a source JSON>]
+//        [--glossary=<path>] [--out=<dir>]   (used to imitate an update in tests)
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,15 +17,20 @@ import { parseGlossary } from '../src/core/glossary.ts';
 const DEV_DICTIONARY = 'data/dictionary-dev.json';
 const GENERATED_DICTIONARY = 'data/generated/dictionary.json';
 const DATA_LICENSE = 'data/LICENSE-DATOS.md';
-const GLOSSARY_INPUT = 'data/glosario.json';
+const GLOSSARY_DEFAULT = 'data/glosario.json';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dev = process.argv.includes('--dev');
-const outDir = path.join(root, dev ? 'dist-dev' : 'dist');
+/** @param {string} name */
+const option = (name) =>
+  process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
 
-const flag = process.argv.find((argument) => argument.startsWith('--dictionary='));
+const outDir = path.resolve(root, option('out') ?? (dev ? 'dist-dev' : 'dist'));
+const glossaryInput = path.resolve(root, option('glossary') ?? GLOSSARY_DEFAULT);
+
+const flag = option('dictionary');
 const dictionaryInput = flag
-  ? flag.slice('--dictionary='.length)
+  ? flag
   : dev
     ? DEV_DICTIONARY
     : GENERATED_DICTIONARY;
@@ -41,7 +47,7 @@ if (!existsSync(path.resolve(root, dictionaryInput))) {
 const readJson = async (file) => JSON.parse(await readFile(path.resolve(root, file), 'utf8'));
 
 // Both inputs are validated before anything is written.
-parseGlossary(await readJson(GLOSSARY_INPUT));
+parseGlossary(await readJson(glossaryInput));
 const dictionary = parseDictionarySource(await readJson(dictionaryInput));
 
 await rm(outDir, { recursive: true, force: true });
@@ -50,6 +56,15 @@ await mkdir(outDir, { recursive: true });
 /** @type {import('esbuild').BuildOptions} */
 const common = {
   bundle: true,
+  // The worker takes the packaged glossary from the chosen file.
+  plugins: [
+    {
+      name: 'glossary',
+      setup: (builder) => {
+        builder.onResolve({ filter: /data\/glosario\.json$/ }, () => ({ path: glossaryInput }));
+      },
+    },
+  ],
   platform: 'browser',
   target: 'chrome120',
   // External maps in development, so bundle sizes stay meaningful.

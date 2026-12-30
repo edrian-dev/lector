@@ -23,21 +23,28 @@ export interface LaunchedContext {
  * only load in a persistent context, and only the `chromium` channel (new
  * headless mode) supports them without a visible window.
  */
-export async function launchReaderBrowser(options: { extension: boolean }): Promise<LaunchedContext> {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'lector-e2e-'));
+export async function launchReaderBrowser(options: {
+  extension: boolean;
+  /** Another unpacked build than dist-dev. */
+  dir?: string;
+  /** A profile to reuse; it is then left in place on close. */
+  profileDir?: string;
+}): Promise<LaunchedContext> {
+  const profileDir = options.profileDir ?? (await mkdtemp(path.join(tmpdir(), 'lector-e2e-')));
+  const dir = options.dir ?? extensionDir;
   const context = await chromium.launchPersistentContext(profileDir, {
     channel: 'chromium',
     headless: true,
     viewport: { width: 1100, height: 900 },
     args: options.extension
-      ? [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`]
+      ? [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`]
       : [],
   });
   return {
     context,
     close: async () => {
       await context.close();
-      await rm(profileDir, { recursive: true, force: true });
+      if (!options.profileDir) await rm(profileDir, { recursive: true, force: true });
     },
   };
 }

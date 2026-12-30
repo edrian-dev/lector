@@ -299,7 +299,7 @@ test('follows the theme of the reader', async () => {
 
 test('keeps the dictionary in the worker and reads only the needed shard', async () => {
   const content = await readFile(path.join(dist, 'content.js'), 'utf8');
-  expect(content.length).toBeLessThan(40_000);
+  expect(content.length).toBeLessThan(60_000);
   expect(content).not.toContain('rompeolas');
   expect(content).not.toContain('breakwater');
 

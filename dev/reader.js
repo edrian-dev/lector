@@ -142,6 +142,105 @@
     if (paragraph) paragraph.textContent = 'The semaphore mast gets new blinds every other July.';
   }
 
+  // The reader's own selection menu: a sibling of the book, 10 px below the
+  // selection, and the book marked as inert while it is open.
+  const MENU_SELECTOR = '[data-testid="annotatable-add-popup"]';
+
+  function selectionInBook() {
+    const selection = getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    return bookContent.contains(range.startContainer) && bookContent.contains(range.endContainer)
+      ? range
+      : null;
+  }
+
+  function hideMenu() {
+    document.querySelector(MENU_SELECTOR)?.remove();
+    bookContent.removeAttribute('data-floating-ui-inert');
+  }
+
+  /** @param {Range} range */
+  function highlightRange(range) {
+    const walker = document.createTreeWalker(bookContent, NodeFilter.SHOW_TEXT);
+    /** @type {Text[]} */
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = /** @type {Text} */ (walker.currentNode);
+      if (range.intersectsNode(node)) nodes.push(node);
+    }
+    const { startContainer, startOffset, endContainer, endOffset } = range;
+    highlightCount += 1;
+    const uuid = `00000000-0000-4000-8000-${String(highlightCount).padStart(12, '0')}`;
+    for (let node of nodes) {
+      const end = node === endContainer ? endOffset : node.length;
+      const start = node === startContainer ? startOffset : 0;
+      if (start >= end) continue;
+      if (end < node.length) node.splitText(end);
+      if (start > 0) node = node.splitText(start);
+      const span = document.createElement('span');
+      span.className = 'orm-annotation-highlight orm-annotation-highlight-yellow';
+      span.dataset.annotationId = uuid;
+      span.tabIndex = 0;
+      node.replaceWith(span);
+      span.append(node);
+    }
+  }
+
+  function openNoteBox() {
+    document.querySelector('.fixture-note')?.remove();
+    const box = document.createElement('div');
+    box.className = 'fixture-note';
+    const field = document.createElement('textarea');
+    field.setAttribute('aria-label', 'Fixture note');
+    box.append(field);
+    bookContent.parentElement?.append(box);
+    field.focus();
+  }
+
+  /** @param {Range} range */
+  function showMenu(range) {
+    hideMenu();
+    const menu = document.createElement('div');
+    menu.dataset.testid = 'annotatable-add-popup';
+    for (const id of ['color-picker', 'add-highlight', 'add-note', 'copy-text', 'copy-link']) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.testid = `${id}-button`;
+      button.textContent = id;
+      menu.append(button);
+    }
+    const holder = /** @type {HTMLElement} */ (bookContent.parentElement);
+    holder.append(menu);
+    const rect = range.getBoundingClientRect();
+    const base = holder.getBoundingClientRect();
+    menu.style.left = `${Math.max(0, rect.left + rect.width / 2 - 204 - base.left)}px`;
+    menu.style.top = `${rect.bottom + 10 - base.top}px`;
+    bookContent.setAttribute('data-floating-ui-inert', '');
+
+    // Pressing on the menu keeps the selection.
+    menu.addEventListener('mousedown', (event) => event.preventDefault());
+    menu.addEventListener('click', (event) => {
+      const button = /** @type {Element} */ (event.target).closest('button');
+      const selected = selectionInBook();
+      if (button?.dataset.testid === 'add-highlight-button' && selected) {
+        highlightRange(selected);
+        getSelection()?.removeAllRanges();
+        hideMenu();
+      } else if (button?.dataset.testid === 'add-note-button') {
+        openNoteBox();
+      }
+    });
+  }
+
+  document.addEventListener('mouseup', (event) => {
+    const target = /** @type {Node} */ (event.target);
+    if (document.querySelector(MENU_SELECTOR)?.contains(target)) return;
+    const range = selectionInBook();
+    if (!range) hideMenu();
+    else if (bookContent.contains(target)) showMenu(range);
+  });
+
   mustGet('remove-native-highlight').addEventListener('click', removeNativeHighlight);
   mustGet('rewrite-paragraph').addEventListener('click', rewriteParagraph);
   mustGet('long-chapter').addEventListener('click', () => openChapter(LONG_CHAPTER));

@@ -51,7 +51,16 @@ Después de recompilar, pulsa **Recargar** en la extensión y recarga la pestañ
 Haz Option/Alt + clic en una palabra del libro. El tooltip muestra, en este orden, el glosario técnico, las expresiones reconocidas (`carried out` → `carry out`) y la palabra en el diccionario.
 
 - Cerrar: `Esc`, clic fuera o el botón ×.
-- Teclado: `Tab` recorre el tooltip, las flechas cambian de acepción y `Espacio` o `Enter` la marcan (la marca todavía no se guarda).
+- Teclado: `Tab` recorre el tooltip, las flechas cambian de acepción y `Espacio` o `Enter` la eligen.
+
+## Palabras guardadas
+
+- **Guardar:** «Guardar palabra» en el tooltip. El significado se rellena con la acepción elegida y se puede editar, con una nota opcional.
+- **Marcas:** el lugar guardado queda subrayado. Pasa el puntero para ver el significado; Option/Alt + clic para editar o borrar.
+- **Ocultar o mostrar:** `Alt/Option + Shift + M`.
+- **Mis palabras:** enlace del tooltip o «Opciones» de la extensión. Lista por capítulo, exportar e importar en JSON (importar reemplaza todo) y borrar todo.
+
+Se marca solo cuando el texto guardado aparece una única vez en el capítulo. Si no, «Mis palabras» lo señala como ambiguo o no localizado.
 
 ## Glosario y diccionario
 
@@ -61,10 +70,11 @@ Haz Option/Alt + clic en una palabra del libro. El tooltip muestra, en este orde
 
 ## Privacidad
 
-Sin IA ni traductores, sin permisos declarados y sin envío de datos: el diccionario va dentro de la extensión.
-No modifica el contenido del libro ni guarda nada.
+Sin IA ni traductores y sin envío de datos: el diccionario va dentro de la extensión.
+El único permiso es `storage`, para las palabras guardadas, que se quedan en `chrome.storage.local`. De cada lugar se guarda el texto elegido y hasta 32 caracteres a cada lado, nunca párrafos.
+No modifica el contenido del libro.
 
 ## Documentación
 
 - [`docs/paso-0-hallazgos.md`](docs/paso-0-hallazgos.md): investigación del lector.
-- [`docs/hito-1.md`](docs/hito-1.md) y [`docs/hito-2.md`](docs/hito-2.md): decisiones, problemas y pendientes.
+- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md) y [`docs/hito-3.md`](docs/hito-3.md): decisiones, problemas y pendientes.

@@ -3,24 +3,39 @@
 // was sent.
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { ChooserError, type SenseChooser, type Translator } from '../core/model/chooser';
-import { interpret, interpretTranslation } from '../core/model/interpret';
-import { buildPrompt, buildTranslationPrompt } from '../core/model/prompt';
+import { CATEGORIAS, REGISTROS } from '../core/model/card';
+import { interpretCard, isComplete } from '../core/model/interpret';
+import { ModelError, type CardWriter } from '../core/model/port';
+import { buildCardPrompt } from '../core/model/prompt';
 import type { Modelo } from '../core/model/settings';
 
-const FORMAT = jsonSchemaOutputFormat({
-  type: 'object',
-  properties: { indice: { type: 'integer' } },
-  required: ['indice'],
-  additionalProperties: false,
-} as const);
+const text = { type: 'string' } as const;
 
-const TRANSLATION_FORMAT = jsonSchemaOutputFormat({
-  type: 'object',
-  properties: { traduccion: { type: 'string' } },
-  required: ['traduccion'],
-  additionalProperties: false,
-} as const);
+/** An object with exactly these properties, all of them required. */
+const object = <const P extends Record<string, object>>(properties: P) =>
+  ({
+    type: 'object',
+    properties,
+    required: Object.keys(properties) as (keyof P & string)[],
+    additionalProperties: false,
+  }) as const;
+
+// No length or count keywords: the API refuses or ignores them, and the caps
+// are applied to the answer instead.
+const FORMAT = jsonSchemaOutputFormat(
+  object({
+    categoria: { type: 'string', enum: CATEGORIAS },
+    registro: { type: 'string', enum: REGISTROS },
+    pronunciacion: text,
+    traduccion: text,
+    definicion: text,
+    enContexto: text,
+    usos: { type: 'array', items: object({ patron: text, explicacion: text }) },
+    ejemplos: { type: 'array', items: object({ en: text, es: text }) },
+  }),
+);
+
+const INCOMPLETE = 'El modelo no dio una respuesta completa.';
 
 export function describeError(error: unknown): string {
   // A timeout is a kind of connection error.
@@ -45,22 +60,17 @@ const isUnparsed = (error: unknown): boolean =>
   !(error instanceof Anthropic.APIError) &&
   error.message.startsWith('Failed to parse structured output');
 
-function requestFor<F extends typeof FORMAT | typeof TRANSLATION_FORMAT>(
-  modelo: Modelo,
-  { system, content }: { system: string; content: string },
-  format: F,
-  quickTokens: number,
-): Parameters<Anthropic['messages']['parse']>[0] & { output_config: { format: F } } {
+function requestFor(modelo: Modelo, { system, content }: { system: string; content: string }) {
   // Haiku answers without thinking. The others always think, and refuse the
   // setting that would turn it off.
   const quick = modelo === 'claude-haiku-5-5';
   return {
     model: modelo,
-    max_tokens: quick ? quickTokens : 2048,
+    max_tokens: quick ? 800 : 2048,
     system,
-    messages: [{ role: 'user', content }],
-    output_config: { effort: 'low', format },
-    ...(quick ? { thinking: { type: 'disabled' } } : {}),
+    messages: [{ role: 'user' as const, content }],
+    output_config: { effort: 'low' as const, format: FORMAT },
+    ...(quick ? { thinking: { type: 'disabled' as const } } : {}),
   };
 }
 
@@ -75,7 +85,7 @@ export function createAnthropic({ apiKey, baseURL, fetch }: AnthropicConfig) {
   // A client per call, so that a changed or deleted key counts at once.
   async function client(): Promise<Anthropic> {
     const key = await apiKey();
-    if (!key) throw new ChooserError('No hay ninguna clave guardada.');
+    if (!key) throw new ModelError('No hay ninguna clave guardada.');
     return new Anthropic({
       apiKey: key,
       authToken: null,
@@ -89,28 +99,17 @@ export function createAnthropic({ apiKey, baseURL, fetch }: AnthropicConfig) {
     });
   }
 
-  const chooser: SenseChooser = async (input) => {
+  const writer: CardWriter = async (input) => {
     const api = await client();
+    let response;
     try {
-      const request = requestFor(input.modelo, buildPrompt(input), FORMAT, 64);
-      const response = await api.messages.parse(request, { signal: input.signal });
-      return { indice: interpret(response, input.candidatos.length) };
+      response = await api.messages.parse(requestFor(input.modelo, buildCardPrompt(input)), { signal: input.signal });
     } catch (error) {
-      if (isUnparsed(error)) return { indice: null };
-      throw new ChooserError(describeError(error));
+      // A cut answer is usually not JSON either.
+      throw new ModelError(isUnparsed(error) ? INCOMPLETE : describeError(error));
     }
-  };
-
-  const translator: Translator = async (input) => {
-    const api = await client();
-    try {
-      const request = requestFor(input.modelo, buildTranslationPrompt(input), TRANSLATION_FORMAT, 128);
-      const response = await api.messages.parse(request, { signal: input.signal });
-      return { traduccion: interpretTranslation(response) };
-    } catch (error) {
-      if (isUnparsed(error)) return { traduccion: null };
-      throw new ChooserError(describeError(error));
-    }
+    if (!isComplete(response)) throw new ModelError(INCOMPLETE);
+    return interpretCard(response.parsed_output);
   };
 
   /** Costs nothing: it only reads the description of a model. */
@@ -119,9 +118,9 @@ export function createAnthropic({ apiKey, baseURL, fetch }: AnthropicConfig) {
     try {
       await api.models.retrieve(modelo);
     } catch (error) {
-      throw new ChooserError(describeError(error));
+      throw new ModelError(describeError(error));
     }
   }
 
-  return { chooser, translator, check };
+  return { writer, check };
 }

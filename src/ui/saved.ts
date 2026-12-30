@@ -39,6 +39,8 @@ export interface SavePanel {
   form: HTMLElement;
   /** Stays visible under the scrolling body. */
   bar: HTMLElement;
+  /** The button that opens the form. It starts in the bar, and may be moved. */
+  saveButton: HTMLButtonElement;
   /** Allows saving once the answer of the lookup is there, or has failed. */
   ready(): void;
   /** Follows outside changes, without discarding what is being typed. */
@@ -104,13 +106,15 @@ export function createSavePanel(
     term: () => string;
     /** A phrase has no sense to choose: its form is always open. */
     phrase?: boolean;
+    /** A meaning to offer when no sense is chosen. */
+    proposed?: () => string;
     results: HTMLElement;
     body: HTMLElement;
     /** Called whenever the height of the tooltip may have changed. */
     changed: () => void;
   },
 ): SavePanel {
-  const { term, phrase = false, results, body, changed } = context;
+  const { term, phrase = false, proposed = () => '', results, body, changed } = context;
   const list = el('div', { class: 'saved' });
   const form = el('div', { class: 'save' });
   const openButton = button('Guardar palabra');
@@ -164,7 +168,7 @@ export function createSavePanel(
 
   openButton.addEventListener('click', () => {
     const { form: element, meaning } = editor(
-      { significado: selected()?.dataset['significado'] ?? '', nota: '' },
+      { significado: selected()?.dataset['significado'] ?? proposed(), nota: '' },
       'Guardar',
       async (significado, nota) => {
         await port.save(choice(significado, nota));
@@ -261,6 +265,7 @@ export function createSavePanel(
     list,
     form,
     bar,
+    saveButton: openButton,
     ready() {
       if (phrase) {
         if (!form.hasChildNodes()) phraseForm();

@@ -112,7 +112,10 @@ export function createOpener(marks: Marks, hideCard: () => void) {
         });
         return resultContent(result, atribuciones, edit);
       },
-      suggest: (onPending) => askSense({ palabra, oracion, offsetInSentence }, onPending),
+      model: {
+        ask: (onPending) => askSense({ palabra, oracion, offsetInSentence }, onPending),
+        sentence: { oracion, offset: offsetInSentence },
+      },
     });
   }
 

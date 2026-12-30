@@ -1,6 +1,5 @@
 // Builds the tooltip content. Data is only ever inserted as text.
 import type { Attribution, DictionaryEntry, SourceId } from '../core/dictionary';
-import type { SenseAddress } from '../core/model/candidates';
 import type { DictionarySection, GlossarySection, Resolution, Section } from '../core/resolve';
 
 type Child = Node | string;
@@ -32,46 +31,10 @@ interface SenseOption {
   /** Category, and the headword when its casing matters. */
   prefix: string;
   gloss: string | undefined;
-  /** Where it is in the resolution, for a suggestion to point at it. */
-  address?: string;
-}
-
-const addressOf = ({ seccion, entrada, acepcion }: SenseAddress) => `${seccion}.${entrada}.${acepcion}`;
-
-/**
- * Marks the suggested sense with a label, without choosing, moving or hiding
- * anything. Returns its text, or null when it is not there.
- */
-export function markSuggestion(container: ParentNode, address: SenseAddress): string | null {
-  const sense = container.querySelector<HTMLElement>(`[data-direccion="${addressOf(address)}"]`);
-  if (!sense) return null;
-  sense.classList.add('suggested');
-  sense.append(' ', el('span', { class: 'suggestion' }, 'Sugerida por el modelo'));
-  return sense.dataset['significado'] ?? '';
-}
-
-/**
- * What the model wrote for a word found nowhere, labelled as such. It has no
- * `data-termino`, so saving it records a meaning of the user's own ('manual'),
- * never one from a dictionary.
- */
-export function translationSection(traduccion: string, { descartadas = false } = {}): HTMLElement {
-  const heading = 'Traducción del modelo';
-  return el(
-    'section',
-    { 'data-origen': 'modelo' },
-    el('p', { class: 'origin' }, heading),
-    // Why this is here although the dictionary did answer.
-    ...(descartadas
-      ? [el('p', { class: 'note discarded' }, 'Ninguna acepción del diccionario encaja en esta oración.')]
-      : []),
-    radioGroup(heading, [{ text: traduccion, prefix: '', gloss: undefined }]),
-    el('p', { class: 'note' }, 'Generada por el modelo, no viene del diccionario.'),
-  );
 }
 
 function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
-  const radios = senses.map(({ text, prefix, gloss, address }, position) => {
+  const radios = senses.map(({ text, prefix, gloss }, position) => {
     const radio = el('button', {
       type: 'button',
       class: 'sense',
@@ -81,7 +44,6 @@ function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
     });
     // What saving this sense proposes as the meaning.
     radio.dataset['significado'] = text;
-    if (address) radio.dataset['direccion'] = address;
     if (prefix) radio.append(el('span', { class: 'category' }, `${prefix} · `));
     radio.append(text);
     if (gloss) radio.append(' ', el('span', { class: 'gloss', lang: 'en' }, gloss));
@@ -143,19 +105,13 @@ function sourceGroups(
   term: string,
   entries: readonly DictionaryEntry[],
   sources: ReadonlyMap<SourceId, Attribution>,
-  seccion: number,
 ): HTMLElement[] {
   const senses = new Map<SourceId, SenseOption[]>();
-  for (const [entrada, { fuente, categoria, lema, acepciones }] of entries.entries()) {
+  for (const { fuente, categoria, lema, acepciones } of entries) {
     const list = senses.get(fuente) ?? [];
     const prefix = [lema, categoria].filter(Boolean).join(' · ');
     list.push(
-      ...acepciones.map(({ texto, glosa }, acepcion) => ({
-        text: texto,
-        prefix,
-        gloss: glosa,
-        address: addressOf({ seccion, entrada, acepcion }),
-      })),
+      ...acepciones.map(({ texto, glosa }) => ({ text: texto, prefix, gloss: glosa })),
     );
     senses.set(fuente, list);
   }
@@ -173,7 +129,6 @@ function sourceGroups(
 function dictionarySection(
   section: DictionarySection,
   sources: ReadonlyMap<SourceId, Attribution>,
-  seccion: number,
 ): HTMLElement {
   const element = el(
     'section',
@@ -182,7 +137,7 @@ function dictionarySection(
     el('h3', { lang: 'en' }, section.termino),
   );
   if (section.formaBase) element.append(el('p', { class: 'note' }, `Forma base: ${section.formaBase}`));
-  element.append(...sourceGroups(section.termino, section.entradas, sources, seccion));
+  element.append(...sourceGroups(section.termino, section.entradas, sources));
   return element;
 }
 
@@ -226,10 +181,8 @@ export function resultContent(
     return [el('p', { class: 'empty' }, message)];
   }
   const sources = new Map(attributions.map((source) => [source.id, source]));
-  const sections = result.secciones.map((section, position) =>
-    section.origen === 'glosario'
-      ? glossarySection(section, edit)
-      : dictionarySection(section, sources, position),
+  const sections = result.secciones.map((section) =>
+    section.origen === 'glosario' ? glossarySection(section, edit) : dictionarySection(section, sources),
   );
   return [...sections, footer(result.secciones, sources)];
 }

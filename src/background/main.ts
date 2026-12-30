@@ -1,12 +1,12 @@
 // Owns the glossary, the dictionary, the saved words and the API key. It reads
 // files packaged with the extension; only when the user has turned the model on,
-// with their own key, is a word and its sentence sent to Anthropic: to pick one
-// of the senses shown or, when there is none, to translate the word.
+// with their own key, is a word and its sentence sent to Anthropic, to get back
+// the vocabulary card of that word.
 import glossaryEntries from '../../data/glosario.json';
 import { analyzePhrase, searchTerm } from '../core/analyze';
 import { createShardDictionary, type Attribution, type Shard } from '../core/dictionary';
 import { createGlossary, mergeGlossary, type Glossary } from '../core/glossary';
-import { CACHE_KEY, createChoiceCache } from '../core/model/cache';
+import { CACHE_KEY, createCardCache } from '../core/model/cache';
 import { isOptionsSender, SECRET_KEY } from '../core/model/secret';
 import { defaultModelSettings } from '../core/model/settings';
 import { createSuggester } from '../core/model/suggest';
@@ -117,7 +117,7 @@ const readKey = async (): Promise<string | null> => {
 
 const anthropic = createAnthropic({ apiKey: readKey, baseURL: LECTOR_API_URL });
 
-const cache = createChoiceCache({
+const cache = createCardCache({
   read: async () => (await chrome.storage.local.get(CACHE_KEY))[CACHE_KEY],
   write: (entries) => chrome.storage.local.set({ [CACHE_KEY]: entries }),
 });
@@ -125,10 +125,8 @@ const cache = createChoiceCache({
 const suggest = createSuggester({
   settings: modelSettings,
   hasKey: async () => (await readKey()) !== null,
-  resolve: async (query) => resolve(query, { glossary: await glossary(), dictionary }),
   cache,
-  chooser: anthropic.chooser,
-  translator: anthropic.translator,
+  writer: anthropic.writer,
   // Above the two attempts of the client: whatever happens, the wait ends.
   signal: () => AbortSignal.timeout(35_000),
 });

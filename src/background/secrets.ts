@@ -1,7 +1,7 @@
 // The API key, seen from the options page: it goes in, and only its presence and
 // last characters ever come out. Nothing here logs or quotes it. The caller has
 // already checked who is asking.
-import { ChooserError } from '../core/model/chooser';
+import { ModelError } from '../core/model/port';
 import { keyProblem, lastFour } from '../core/model/secret';
 import type { SecretAnswer, SecretRequest } from '../shared/model-messages';
 
@@ -11,7 +11,7 @@ export interface SecretDeps {
   remove(): Promise<void>;
   /** Settles once content scripts have been shut out of the storage. */
   restricted: Promise<unknown>;
-  /** Verifies the saved key; rejects with a `ChooserError`. */
+  /** Verifies the saved key; rejects with a `ModelError`. */
   check(): Promise<void>;
   /** Turns the feature off. */
   disable(): Promise<void>;
@@ -59,6 +59,6 @@ export function createSecretHandler({ read, write, remove, restricted, check, di
 
   return (request: SecretRequest): Promise<SecretAnswer> =>
     run(request).catch((error: unknown) =>
-      fail(error instanceof ChooserError ? error.message : 'No se pudo completar la operación.'),
+      fail(error instanceof ModelError ? error.message : 'No se pudo completar la operación.'),
     );
 }

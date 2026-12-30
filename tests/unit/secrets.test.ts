@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { createSecretHandler } from '../../src/background/secrets';
-import { ChooserError } from '../../src/core/model/chooser';
+import { ModelError } from '../../src/core/model/port';
 import { isSecretRequest, isSenseRequest } from '../../src/shared/model-messages';
 
 const KEY = 'sk-ant-invented-9876';
@@ -70,7 +70,7 @@ describe('secret handler', () => {
     expect(await handle({ type: 'secret:test' })).toEqual({ ok: false, error: 'Guarda una clave antes de probarla.' });
     await handle({ type: 'secret:set', clave: KEY });
     expect(await handle({ type: 'secret:test' })).toEqual({ ok: true, presente: true, ultimos4: '9876' });
-    problem = new ChooserError('Sin conexión con el modelo.');
+    problem = new ModelError('Sin conexión con el modelo.');
     expect(await handle({ type: 'secret:test' })).toEqual({ ok: false, error: 'Sin conexión con el modelo.' });
     problem = new Error(KEY);
     expect(JSON.stringify(await handle({ type: 'secret:test' }))).not.toContain(KEY);

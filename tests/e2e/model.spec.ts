@@ -54,7 +54,7 @@ async function saveKey(key: string): Promise<void> {
 
 async function enable(key = KEY): Promise<void> {
   await saveKey(key);
-  await options.getByLabel('Sugerir la acepción con el modelo').check();
+  await options.getByLabel('Explicar cada palabra con el modelo').check();
   await expect(options.locator('#model-message')).toHaveText('Modelo activado.');
 }
 
@@ -65,47 +65,84 @@ async function consult(word: string, estado: string): Promise<void> {
   await expect(dialogOf(reader)).toHaveAttribute('data-modelo', estado);
 }
 
-const suggested = () => dialogOf(reader).locator('.sense.suggested');
+const cardOf = () => dialogOf(reader).locator('.vocab-card');
+const toggle = () => dialogOf(reader).locator('.toggle');
+const sense = () => dialogOf(reader).getByRole('radio', { name: /libro de registro/ });
+const save = () => dialogOf(reader).getByRole('button', { name: 'Guardar palabra' });
+const meaning = () => dialogOf(reader).getByLabel('Significado');
+const WRITTEN = 'fulgor <b>tenue</b> & breve';
 
-test('sends nothing while the model is off, with or without a key', async () => {
-  await expect(options.getByLabel('Sugerir la acepción con el modelo')).toBeDisabled();
+/** The dictionary view exactly as it is without a model. */
+async function expectDictionaryView(): Promise<void> {
+  await expect(dialogOf(reader).locator('.sentence')).toBeVisible();
+  await expect(sense()).toBeVisible();
+  await expect(cardOf()).toHaveCount(0);
+  await expect(toggle()).toHaveCount(0);
+  await expect(dialogOf(reader)).not.toHaveAttribute('data-vista');
+  await expect(dialogOf(reader).locator('.actions').getByRole('button', { name: 'Guardar palabra' })).toBeVisible();
+}
+
+test('sends nothing while the model is off, and shows the dictionary view as before', async () => {
+  await expect(options.getByLabel('Explicar cada palabra con el modelo')).toBeDisabled();
   await consult('ledger', 'apagado');
+  await expect(dialogOf(reader)).toHaveAttribute('data-motivo', 'desactivado');
   await saveKey(KEY);
   await consult('ledger', 'apagado');
-  await expect(suggested()).toHaveCount(0);
+  await expect(dialogOf(reader)).toHaveAttribute('data-motivo', 'desactivado');
+  await expectDictionaryView();
   await expect(dialogOf(reader).locator('.model')).toBeEmpty();
   expect(await calls()).toEqual([]);
 });
 
-test('marks the suggested sense, and asks only once per word and sentence', async () => {
+test('shows the card of the word with all its sections, as text', async () => {
   await enable();
   await expect(options.getByLabel('Clave de API de Anthropic')).toHaveValue('');
   await expect(options.locator('#key-status')).toHaveText('Clave guardada, termina en 4321.');
 
-  await consult('ledger', 'elegida');
-  await expect(suggested()).toHaveCount(1);
-  await expect(suggested()).toContainText('libro mayor (contabilidad)');
-  await expect(suggested().locator('.suggestion')).toHaveText('Sugerida por el modelo');
-  await expect(suggested()).toHaveAccessibleName(/Sugerida por el modelo/);
-  await expect(suggested()).toHaveAttribute('aria-checked', 'false');
-  await expect(dialogOf(reader).locator('.sense')).toHaveCount(2);
-  await expect(dialogOf(reader).locator('.model')).toContainText('Sugerida por el modelo: libro mayor');
+  await consult('ledger', 'tarjeta');
+  const dialog = dialogOf(reader);
+  await expect(dialog.locator('header h2')).toHaveText('ledger');
+  await expect(dialog.locator('header .pronunciation')).toHaveText('/feɪk/');
+  await expect(dialog.locator('header .chip')).toHaveText(['Verbo', 'Uso técnico']);
+  await expect(cardOf().locator('.translation')).toHaveText(WRITTEN);
+  await expect(cardOf().locator('b')).toHaveCount(0);
+  await expect(cardOf().locator('.definition')).toHaveText('Dar una luz pequeña.');
+  await expect(cardOf().locator('h3')).toHaveText(['En esta oración', 'Cómo se usa', 'Ejemplos']);
+  await expect(cardOf().locator('.excerpt mark')).toHaveText('ledger');
+  await expect(cardOf().locator('.in-context')).toHaveText('Aquí tiene un sentido inventado.');
+  await expect(cardOf().locator('.use').nth(1)).toHaveText('ledger + algo · lleva objeto directo.');
+  await expect(cardOf().locator('.example strong')).toHaveText(['ledger']);
+  await expect(cardOf().locator('.generated')).toHaveText(
+    'Explicación generada por el modelo, no viene del diccionario.',
+  );
+  await expect(dialog.locator('.model')).toContainText('Explicación del modelo: fulgor');
+  // Only the card: the dictionary waits behind its button.
+  await expect(sense()).toBeHidden();
+  await expect(dialog.locator('.sentence')).toBeHidden();
+  await expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle()).toHaveText('Ver diccionario');
 
   const [call, ...more] = await calls();
   expect(more).toEqual([]);
   expect(call).toMatchObject({ method: 'POST', path: '/v1/messages', key: KEY });
-  expect(call!.body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 64, thinking: { type: 'disabled' } });
+  expect(call!.body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 800, thinking: { type: 'disabled' } });
   expect(call!.body!.messages[0]!.content).toContain('Word: "ledger"');
+  // The dictionary senses are not sent.
+  expect(JSON.stringify(call!.body)).not.toContain('libro');
   expect(JSON.stringify(call!.body)).not.toContain(KEY);
+});
 
-  await consult('ledger', 'elegida');
-  await expect(suggested()).toHaveCount(1);
+test('asks only once per word and sentence', async () => {
+  await enable();
+  await consult('ledger', 'tarjeta');
+  await consult('ledger', 'tarjeta');
+  await expect(cardOf().locator('.translation')).toHaveText(WRITTEN);
   expect(await calls()).toHaveLength(1);
 
   await expect(options.locator('#cache-count')).toHaveText('Respuestas en la caché: 1.');
   await options.getByRole('button', { name: 'Vaciar caché del modelo' }).click();
   await expect(options.locator('#cache-count')).toHaveText('Respuestas en la caché: 0.');
-  await consult('ledger', 'elegida');
+  await consult('ledger', 'tarjeta');
   expect(await calls()).toHaveLength(2);
 });
 
@@ -113,81 +150,58 @@ test('sends another model no thinking setting', async () => {
   await enable();
   await options.getByLabel('Modelo', { exact: true }).selectOption('claude-sonnet-5-6');
   await expect(options.locator('#model-message')).toHaveText('Modelo guardado.');
-  await consult('ledger', 'elegida');
+  await consult('ledger', 'tarjeta');
   const [call] = await calls();
   expect(call!.body).toMatchObject({ model: 'claude-sonnet-5-6', max_tokens: 2048 });
   expect(call!.body).not.toHaveProperty('thinking');
 });
 
-test('does not ask about a glossary term or a word with one sense', async () => {
+test('asks about every word: a glossary term, a single sense and one found nowhere', async () => {
   await enable();
-  await consult('trade-off', 'omitido');
-  await consult('harbour', 'omitido');
-  await expect(dialogOf(reader).locator('.model')).toBeEmpty();
-  expect(await calls()).toEqual([]);
+  await consult('trade-off', 'tarjeta');
+  await consult('harbour', 'tarjeta');
+  await consult('zyglow', 'tarjeta');
+  expect(await calls()).toHaveLength(3);
 });
 
-test('says there is a wait, and drops an answer that arrives for another word', async () => {
-  await enable('sk-ant-invented-slow-0001');
-  await reader.bringToFront();
-  await lookUp(reader, 'ledger');
-  await expect(dialogOf(reader).locator('.model')).toHaveText('Consultando al modelo…');
-  await expect(dialogOf(reader).locator('.model')).toHaveAttribute('aria-live', 'polite');
-
-  await consult('harbour', 'omitido');
-  await reader.waitForTimeout(2500);
-  await expect(dialogOf(reader)).toHaveAttribute('data-modelo', 'omitido');
-  await expect(suggested()).toHaveCount(0);
-  await expect(dialogOf(reader).locator('.model')).toBeEmpty();
-
-  // The late answer was kept, so there is nothing to wait for now.
-  await consult('ledger', 'elegida');
-  expect(await calls()).toHaveLength(1);
-});
-
-test('reports a refused key discreetly and leaves the tooltip usable', async () => {
-  await enable('sk-ant-invented-bad-0002');
-  await options.getByRole('button', { name: 'Probar clave' }).click();
-  await expect(options.locator('#model-message')).toHaveText('Clave inválida o sin permiso.');
-
-  await consult('ledger', 'error');
-  await expect(dialogOf(reader).locator('.model')).toHaveText('Clave inválida o sin permiso.');
-  await expect(suggested()).toHaveCount(0);
-  await dialogOf(reader).getByRole('radio', { name: /libro de registro/ }).click();
-  await dialogOf(reader).getByRole('button', { name: 'Guardar palabra' }).click();
-  await expect(dialogOf(reader).getByLabel('Significado')).toHaveValue('libro de registro');
-});
-
-const NO_RESULT = 'Sin resultados para «zyglow». No hay entrada en el glosario ni en el diccionario.';
-const translation = () => dialogOf(reader).locator('[data-origen="modelo"]');
-
-test('translates a word found nowhere, saying the model wrote it, and asks once', async () => {
+test('opens and closes the dictionary from the keyboard, and saves a chosen sense', async () => {
   await enable();
-  await consult('zyglow', 'traducida');
-  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
-  await expect(translation().locator('.origin')).toHaveText('Traducción del modelo');
-  await expect(translation().locator('.note')).toHaveText('Generada por el modelo, no viene del diccionario.');
-  await expect(translation().locator('.sense')).toHaveText('fulgor <b>tenue</b> & breve');
-  await expect(translation().locator('b')).toHaveCount(0);
-  await expect(dialogOf(reader).locator('.model')).toContainText('Traducción del modelo: fulgor');
+  await consult('ledger', 'tarjeta');
+  // Close, save, dictionary: the order they are read in.
+  await reader.keyboard.press('Tab');
+  await expect(dialogOf(reader).getByRole('button', { name: 'Cerrar' })).toBeFocused();
+  await reader.keyboard.press('Tab');
+  await expect(save()).toBeFocused();
+  await reader.keyboard.press('Tab');
+  await expect(toggle()).toBeFocused();
+  await reader.keyboard.press('Enter');
+  await expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle()).toHaveText('Ocultar diccionario');
+  await expect(toggle()).toBeFocused();
+  await expect(sense()).toBeVisible();
+  await expect(cardOf()).toBeVisible();
+  await reader.keyboard.press('Space');
+  await expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  await expect(sense()).toBeHidden();
+  await reader.keyboard.press('Enter');
 
-  const [call, ...more] = await calls();
-  expect(more).toEqual([]);
-  expect(call!.body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 128, thinking: { type: 'disabled' } });
-  expect(call!.body!.messages[0]!.content).toContain('Word: "zyglow"');
-  expect(JSON.stringify(call!.body)).not.toContain(KEY);
+  await sense().click();
+  await save().click();
+  await expect(meaning()).toHaveValue('libro de registro');
+  await reader.keyboard.press('Escape');
+  await reader.keyboard.press('Escape');
+  await expect(dialogOf(reader)).toHaveCount(0);
+});
 
-  await consult('zyglow', 'traducida');
-  await expect(translation()).toHaveCount(1);
-  expect(await calls()).toHaveLength(1);
-  await expect(options.locator('#cache-count')).toHaveText('Respuestas en la caché: 1.');
-
-  // It can be saved, as a meaning of the reader's own.
-  await translation().locator('.sense').click();
-  await dialogOf(reader).getByRole('button', { name: 'Guardar palabra' }).click();
-  await expect(dialogOf(reader).getByLabel('Significado')).toHaveValue('fulgor <b>tenue</b> & breve');
+test('saves the translation of the card as the meaning, as one of the reader’s own', async () => {
+  await enable();
+  await consult('zyglow', 'tarjeta');
+  await cardOf().getByRole('button', { name: 'Guardar palabra' }).click();
+  await expect(meaning()).toHaveValue(WRITTEN);
   await dialogOf(reader).getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(dialogOf(reader).locator('.saved-item .meaning')).toHaveText('fulgor <b>tenue</b> & breve');
+  await expect(dialogOf(reader).locator('.saved-item .meaning')).toHaveText(WRITTEN);
+  await expect(cardOf().getByRole('button', { name: 'Guardar otro significado' })).toBeVisible();
+
   await options.bringToFront();
   const download = options.waitForEvent('download');
   await options.getByRole('button', { name: 'Exportar JSON' }).click();
@@ -195,47 +209,98 @@ test('translates a word found nowhere, saying the model wrote it, and asks once'
   expect(Object.values(file.entradas)).toMatchObject([{ termino: 'zyglow', formaBase: '', origen: 'manual' }]);
 });
 
-test('leaves a word found nowhere as before while the model is off', async () => {
-  await saveKey(KEY);
-  await consult('zyglow', 'apagado');
-  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
-  await expect(dialogOf(reader).locator('section')).toHaveCount(0);
-  await expect(dialogOf(reader).locator('.model')).toBeEmpty();
-  expect(await calls()).toEqual([]);
-});
+test('shows a skeleton while it waits, and drops an answer that arrives for another word', async () => {
+  await enable('sk-ant-invented-slow-0001');
+  await reader.bringToFront();
+  await lookUp(reader, 'ledger');
+  await expect(dialogOf(reader).getByRole('status').filter({ hasText: 'Consultando al modelo…' })).toBeVisible();
+  await expect(dialogOf(reader).locator('.skeleton')).toBeVisible();
+  await expect(dialogOf(reader).locator('header h2')).toHaveText('ledger');
+  await expect(sense()).toBeHidden();
+  // The dictionary is already there for whoever does not want to wait.
+  await toggle().click();
+  await expect(sense()).toBeVisible();
 
-test('translates a word whose dictionary senses do not fit, above them', async () => {
-  await enable('sk-ant-invented-unfit-0005');
-  await consult('ledger', 'traducida');
-  await expect(suggested()).toHaveCount(0);
-  await expect(translation().locator('.discarded')).toHaveText(
-    'Ninguna acepción del diccionario encaja en esta oración.',
-  );
-  await expect(translation().locator('.sense')).toHaveText('fulgor <b>tenue</b> & breve');
-  // The senses stay, below what the model wrote.
-  await expect(dialogOf(reader).locator('.results > section').first()).toHaveAttribute('data-origen', 'modelo');
-  await expect(dialogOf(reader).locator('.sense')).toHaveCount(3);
-  expect(await calls()).toHaveLength(2);
+  await lookUp(reader, 'harbour');
+  await expect(dialogOf(reader)).toHaveAttribute('data-modelo', 'tarjeta');
+  await reader.waitForTimeout(500);
+  await expect(dialogOf(reader).locator('header h2')).toHaveText('harbour');
+  await expect(cardOf().locator('.excerpt mark')).toHaveText('harbour');
+  await expect(dialogOf(reader).locator('.skeleton')).toHaveCount(0);
 
-  await consult('ledger', 'traducida');
+  // The late answer was kept, so there is nothing to wait for now.
+  await consult('ledger', 'tarjeta');
   expect(await calls()).toHaveLength(2);
 });
 
-test('adds nothing when the model knows no translation', async () => {
+test('reports a failure with the dictionary open, and asks again on demand', async () => {
+  await enable('sk-ant-invented-flaky-0006');
+  await consult('ledger', 'error');
+  const alert = dialogOf(reader).getByRole('alert').filter({ hasText: 'No se pudo consultar al modelo' });
+  await expect(alert).toContainText('Límite de Anthropic alcanzado. Inténtalo más tarde.');
+  await expect(sense()).toBeVisible();
+  await expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+
+  await dialogOf(reader).getByRole('button', { name: 'Reintentar' }).click();
+  await expect(dialogOf(reader)).toHaveAttribute('data-modelo', 'tarjeta');
+  await expect(cardOf()).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(sense()).toBeHidden();
+  expect(await calls()).toHaveLength(2);
+});
+
+test('reports a refused key and leaves the dictionary usable', async () => {
+  await enable('sk-ant-invented-bad-0002');
+  await options.getByRole('button', { name: 'Probar clave' }).click();
+  await expect(options.locator('#model-message')).toHaveText('Clave inválida o sin permiso.');
+
+  await consult('ledger', 'error');
+  await expect(dialogOf(reader).locator('.failure-detail')).toHaveText('Clave inválida o sin permiso.');
+  await sense().click();
+  await save().click();
+  await expect(meaning()).toHaveValue('libro de registro');
+});
+
+test('says the model does not know the word, with the dictionary open', async () => {
   await enable('sk-ant-invented-mute-0003');
-  await consult('zyglow', 'sin-eleccion');
-  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
-  await expect(dialogOf(reader).locator('section')).toHaveCount(0);
-  await expect(dialogOf(reader).locator('.model')).toBeEmpty();
+  await consult('ledger', 'sin-tarjeta');
+  await expect(dialogOf(reader).locator('.model')).toHaveText('El modelo no reconoce esta palabra.');
+  await expect(cardOf()).toHaveCount(0);
+  await expect(dialogOf(reader).locator('.sentence')).toBeVisible();
+  await expect(sense()).toBeVisible();
+  await expect(dialogOf(reader).locator('.actions').getByRole('button', { name: 'Guardar palabra' })).toBeVisible();
+
+  // "No card" is remembered too.
+  await consult('ledger', 'sin-tarjeta');
   expect(await calls()).toHaveLength(1);
 });
 
-test('reports a failed translation discreetly', async () => {
-  await enable('sk-ant-invented-bad-0004');
-  await consult('zyglow', 'error');
-  await expect(dialogOf(reader).locator('.empty')).toHaveText(NO_RESULT);
-  await expect(dialogOf(reader).locator('.model')).toHaveText('Clave inválida o sin permiso.');
-  await expect(translation()).toHaveCount(0);
+test('takes the colours of a dark page, and stays inside a narrow viewport', async () => {
+  await enable();
+  await consult('ledger', 'tarjeta');
+  const dialog = dialogOf(reader);
+  await expect(dialog).toHaveAttribute('data-theme', 'light');
+  await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  expect((await dialog.boundingBox())!.width).toBe(400);
+
+  await reader.keyboard.press('Escape');
+  await reader.locator('#toggle-theme').click();
+  await consult('ledger', 'tarjeta');
+  await expect(dialog).toHaveAttribute('data-theme', 'dark');
+  await expect(dialog).toHaveCSS('background-color', 'rgb(28, 31, 38)');
+  await expect(dialog.locator('.category-chip')).toHaveCSS('background-color', 'rgb(43, 50, 102)');
+  await expect(cardOf().getByRole('button', { name: 'Guardar palabra' })).toHaveCSS(
+    'background-color',
+    'rgb(183, 192, 255)',
+  );
+
+  await reader.setViewportSize({ width: 340, height: 560 });
+  await consult('ledger', 'tarjeta');
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(340);
+  expect(box.y + box.height).toBeLessThanOrEqual(560);
 });
 
 test('tests a good key for free and deletes it', async () => {
@@ -246,8 +311,8 @@ test('tests a good key for free and deletes it', async () => {
 
   await options.getByRole('button', { name: 'Borrar clave' }).click();
   await expect(options.locator('#key-status')).toHaveText('No hay ninguna clave guardada.');
-  await expect(options.getByLabel('Sugerir la acepción con el modelo')).not.toBeChecked();
-  await expect(options.getByLabel('Sugerir la acepción con el modelo')).toBeDisabled();
+  await expect(options.getByLabel('Explicar cada palabra con el modelo')).not.toBeChecked();
+  await expect(options.getByLabel('Explicar cada palabra con el modelo')).toBeDisabled();
   await consult('ledger', 'apagado');
   expect(await calls()).toHaveLength(1);
 });
@@ -285,7 +350,7 @@ test('keeps the key from the page and from the content script', async () => {
 
 test('leaves the key and the cache out of the export', async () => {
   await enable();
-  await consult('ledger', 'elegida');
+  await consult('ledger', 'tarjeta');
   await options.bringToFront();
   const download = options.waitForEvent('download');
   await options.getByRole('button', { name: 'Exportar JSON' }).click();

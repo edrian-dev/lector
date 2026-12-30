@@ -2,15 +2,17 @@
 // or a typed search. Nothing inside the book is touched, and the Ranges are
 // held only while it is open.
 import { glossaryKey } from '../core/glossary';
-import type { SenseAnswer } from '../core/model/suggest';
-import { placeCorner, placeTooltip, revealScroll, type Box } from '../core/placement';
+import type { Tarjeta } from '../core/model/card';
+import type { CardAnswer } from '../core/model/suggest';
+import { placeCorner, placeTooltip, type Box } from '../core/placement';
 import type { GlossarySection } from '../core/resolve';
 import type { TermInput } from '../core/store/reducers';
 import { send } from '../shared/store-messages';
 import { ensureShadow, readerTheme } from './host';
-import { el, markSuggestion, translationSection, type EditTerm } from './render';
+import { el, type EditTerm } from './render';
 import { createSavePanel, type SavePort } from './saved';
 import { termForm } from './term';
+import { cardChips, cardView, errorView, skeletonView } from './vocab-card';
 
 const HIGHLIGHT_NAME = 'lector-activa';
 const GAP = 8;
@@ -33,11 +35,13 @@ export interface TooltipOptions {
   intro: Node[];
   /** Asks for the answer about `term` and builds it. Rejects with a message. */
   load: ((term: string, edit: EditTerm) => Promise<HTMLElement[]>) | null;
-  /**
-   * Asks which of the senses just shown fits or, when there are none, for a
-   * translation. `onPending` says there is a wait. Never rejects.
-   */
-  suggest?: (onPending: () => void) => Promise<SenseAnswer>;
+  /** The optional model, for a word of the book. */
+  model?: {
+    /** Asks for the card. `onPending` says there is a wait. Never rejects. */
+    ask(onPending: () => void): Promise<CardAnswer>;
+    /** Where the word is in its sentence, to quote it. */
+    sentence: { oracion: string; offset: number };
+  };
 }
 
 export interface Tooltip {
@@ -85,24 +89,44 @@ export function openTooltip(options: TooltipOptions): Tooltip {
   let selection = options.selection;
   let open = true;
   let asked = 0;
+  let consulted = 0;
   const path = location.pathname;
   const listeners = new AbortController();
   let frame = 0;
 
   const title = el('h2', kind === 'busqueda' && !term ? {} : { lang: 'en' }, term || 'Buscar');
+  // Pronunciation and chips of a card, beside and below the word.
+  const facts = el('div', { class: 'facts' });
+  const heading = el('div', { class: 'heading' }, title, facts);
   const closeButton = el('button', { type: 'button', class: 'close', 'aria-label': 'Cerrar' }, '×');
   const status = el('p', { class: 'status', role: 'status' });
-  const results = el('div', { class: 'results' });
-  const model = el('p', { class: 'model', 'aria-live': 'polite' });
+  const results = el('div', { class: 'results', id: 'lector-dictionary' });
+  // Kept in the tree while empty, so that what appears in it is announced.
+  const modelStatus = el('p', { class: 'model', role: 'status' });
+  const modelArea = el('div', { class: 'model-area' });
+  const toggle = el('button', { type: 'button', class: 'link toggle', 'aria-controls': results.id });
+  // The card on screen, whose translation is what saving proposes.
+  let card: Tarjeta | null = null;
+  // Whether the reader asked for the dictionary below the model.
+  let expanded = false;
+  let view: 'diccionario' | 'cargando' | 'tarjeta' | 'sin-tarjeta' | 'error' = 'diccionario';
+  let cardActions: HTMLElement | null = null;
   const glossary = el('div', { class: 'glossary-editor' });
   const body = el('div', { class: 'body' });
   const panel =
     port &&
-    createSavePanel(port, { term: () => term, phrase: kind === 'frase', results, body, changed: () => position() });
+    createSavePanel(port, {
+      term: () => term,
+      phrase: kind === 'frase',
+      proposed: () => card?.traduccion ?? '',
+      results,
+      body,
+      changed: () => position(),
+    });
   body.append(...intro);
   if (panel) body.append(panel.list);
   body.append(status, glossary);
-  if (options.suggest) body.append(model);
+  if (options.model) body.append(modelStatus, modelArea);
   body.append(results);
   if (panel) body.append(panel.form);
 
@@ -117,7 +141,7 @@ export function openTooltip(options: TooltipOptions): Tooltip {
       'data-theme': readerTheme(bookContent),
       'data-estado': 'listo',
     },
-    el('header', {}, title, closeButton),
+    el('header', {}, heading, closeButton),
     body,
   );
   if (panel) dialog.append(panel.bar);
@@ -178,9 +202,13 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     const current = ++asked;
     status.textContent = 'Buscando…';
     dialog.dataset['estado'] = 'cargando';
-    model.replaceChildren();
+    expanded = false;
+    show('diccionario');
     delete dialog.dataset['modelo'];
+    delete dialog.dataset['motivo'];
     position();
+    // Asked at once: the wait it announces does not depend on the dictionary.
+    const known = consult(current);
     let content: HTMLElement[] = [];
     let problem = '';
     try {
@@ -188,6 +216,8 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
     }
+    // Until the model says whether it takes part, the dictionary would only flash.
+    await known;
     // Closed, replaced or asked again while the answer was on its way.
     if (!open || current !== asked) return;
     status.textContent = problem;
@@ -195,58 +225,119 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     dialog.dataset['estado'] = problem ? 'error' : 'listo';
     panel?.ready();
     position();
-    if (!problem) void suggest(current);
   }
 
-  /** After the local answer: it is complete and usable without this. */
-  async function suggest(current: number): Promise<void> {
-    if (!options.suggest) return;
-    // Closed, another lookup opened or asked again: the answer is not for this.
-    const stale = () => !open || current !== asked;
-    let answered = false;
-    const answer = await options.suggest(() => {
-      if (stale() || answered) return;
-      model.textContent = 'Consultando al modelo…';
-      position();
-    });
-    answered = true;
-    if (stale()) return;
-    model.replaceChildren();
-    if (answer.estado === 'error') model.textContent = answer.mensaje ?? '';
-    if (answer.estado === 'elegida' && answer.eleccion) {
-      const text = markSuggestion(results, answer.eleccion);
-      // Heard by a screen reader; on screen the label on the sense says it.
-      if (text !== null) model.append(el('span', { class: 'offscreen' }, `Sugerida por el modelo: ${text}`));
+  /** Shows or hides the dictionary view, and puts the save button by what is shown. */
+  function arrange(): void {
+    const collapsed = view !== 'diccionario' && !expanded;
+    for (const node of intro) if (node instanceof HTMLElement) node.hidden = collapsed;
+    results.hidden = collapsed;
+    toggle.textContent = collapsed ? 'Ver diccionario' : 'Ocultar diccionario';
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    if (!panel) return;
+    const button = panel.saveButton;
+    // In the foot of the card while it is alone; else in the bar, within reach.
+    if (cardActions && collapsed) cardActions.prepend(button);
+    else if (button.parentElement !== panel.bar) panel.bar.prepend(button);
+  }
+
+  /** Moving a button would drop the keyboard focus it had. */
+  function keepingFocus(change: () => void): void {
+    const root = dialog.getRootNode() as Document | ShadowRoot;
+    const focused = root.activeElement as HTMLElement | null;
+    change();
+    if (!focused || focused === dialog || root.activeElement === focused) return;
+    (focused.isConnected ? focused : dialog).focus({ preventScroll: true });
+  }
+
+  toggle.addEventListener('click', () =>
+    keepingFocus(() => {
+      expanded = !expanded;
+      arrange();
+    }),
+  );
+
+  function show(next: typeof view, ...content: HTMLElement[]): void {
+    view = next;
+    cardActions = null;
+    card = null;
+    facts.replaceChildren();
+    modelStatus.replaceChildren();
+    // The save button may be inside what is about to go.
+    arrange();
+    modelArea.replaceChildren(...content);
+    if (next === 'diccionario') delete dialog.dataset['vista'];
+    else dialog.dataset['vista'] = next;
+  }
+
+  function showAnswer(answer: CardAnswer): void {
+    const { sentence } = options.model!;
+    if (answer.estado === 'tarjeta') {
+      const { element, actions } = cardView(answer.tarjeta, { palabra: term, ...sentence });
+      show('tarjeta', element);
+      card = answer.tarjeta;
+      cardActions = actions;
+      actions.append(toggle);
+      facts.append(...cardChips(card));
+      // On screen the card says it; this is for a screen reader.
+      modelStatus.append(el('span', { class: 'offscreen' }, `Explicación del modelo: ${card.traduccion}`));
+    } else if (answer.estado === 'sin-tarjeta') {
+      expanded = true;
+      show('sin-tarjeta');
+      modelStatus.textContent = 'El modelo no reconoce esta palabra.';
+    } else if (answer.estado === 'error') {
+      expanded = true;
+      const { element, actions } = errorView(answer.mensaje, retry);
+      actions.append(toggle);
+      show('error', element);
+    } else {
+      show('diccionario');
     }
-    if (answer.estado === 'traducida' && answer.traduccion) {
-      // Below the local "no result" message, which stays; but above senses
-      // that do not fit, so that it is seen without scrolling past them.
-      if (answer.descartadas) results.prepend(translationSection(answer.traduccion, { descartadas: true }));
-      else results.append(translationSection(answer.traduccion));
-      model.append(el('span', { class: 'offscreen' }, `Traducción del modelo: ${answer.traduccion}`));
-    }
+    arrange();
     dialog.dataset['modelo'] = answer.estado;
-    if (answer.motivo) dialog.dataset['motivo'] = answer.motivo;
+    if (answer.estado === 'apagado') dialog.dataset['motivo'] = answer.motivo;
     else delete dialog.dataset['motivo'];
-    position();
-    reveal();
   }
 
   /**
-   * Brings what the model added into the visible part of the tooltip. Only the
-   * tooltip's own area moves, and not when the reader has already scrolled it.
+   * Asks the model, if there is one, and shows what it says. Resolves once it is
+   * known what the tooltip will show: a wait, or the answer itself.
    */
-  function reveal(): void {
-    const added = results.querySelector<HTMLElement>('.sense.suggested, [data-origen="modelo"]');
-    if (!added || body.scrollTop !== 0) return;
-    const area = body.getBoundingClientRect();
-    const item = added.getBoundingClientRect();
-    const top = item.top - area.top + body.scrollTop;
-    const to = revealScroll(
-      { scrollTop: body.scrollTop, height: body.clientHeight },
-      { top, bottom: top + item.height },
-    );
-    if (to !== null) body.scrollTop = to;
+  function consult(current: number): Promise<void> {
+    const { model } = options;
+    if (!model) return Promise.resolve();
+    const attempt = ++consulted;
+    // Closed, another lookup opened or asked again: the answer is not for this.
+    const stale = () => !open || current !== asked || attempt !== consulted;
+    return new Promise((known) => {
+      let answered = false;
+      void model
+        .ask(() => {
+          if (stale() || answered) return;
+          keepingFocus(() => {
+            show('cargando', skeletonView(), toggle);
+            modelStatus.textContent = 'Consultando al modelo…';
+          });
+          position();
+          known();
+        })
+        .then((answer) => {
+          answered = true;
+          if (!stale()) {
+            keepingFocus(() => showAnswer(answer));
+            position();
+          }
+          known();
+        });
+    });
+  }
+
+  function retry(): void {
+    // The button that was pressed is about to go.
+    dialog.focus({ preventScroll: true });
+    expanded = false;
+    delete dialog.dataset['modelo'];
+    void consult(asked);
   }
 
   function closeGlossary(): void {

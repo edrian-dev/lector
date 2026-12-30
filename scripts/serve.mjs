@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FAKE_PREFIX, handleFake } from './fake-anthropic.mjs';
 
 const HOST = '127.0.0.1';
 // Keep in sync with the development match pattern in src/manifest.ts.
@@ -37,7 +38,12 @@ function resolveFile(pathname) {
 const server = createServer(async (request, response) => {
   let file = null;
   try {
-    file = resolveFile(decodeURIComponent(new URL(request.url ?? '/', `http://${HOST}`).pathname));
+    const pathname = decodeURIComponent(new URL(request.url ?? '/', `http://${HOST}`).pathname);
+    if (pathname.startsWith(`${FAKE_PREFIX}/`)) {
+      await handleFake(request, response, pathname).catch(() => response.writeHead(400).end());
+      return;
+    }
+    file = resolveFile(pathname);
   } catch {
     // Malformed URL: fall through to 404.
   }

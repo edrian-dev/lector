@@ -109,7 +109,7 @@ Cambios en pruebas anteriores: la versión esperada es la 4, y `manifest.test.ts
 - **Nunca se ha llamado a la API real.** Las pruebas usan un imitador: no están verificadas la aceptación de la petición, la autenticación, los mensajes de error reales ni la calidad de las sugerencias.
 - **Nada de este hito está verificado en learning.oreilly.com.**
 - No probado con lectores de pantalla reales.
-- Si la acepción sugerida queda fuera de la parte visible del tooltip, no se desplaza hasta ella.
+- Si la acepción sugerida queda fuera de la parte visible del tooltip, este se desplaza hasta ella, salvo que el lector ya lo haya desplazado. Corregido tras la prueba en el sitio real; la prueba automática cubre solo el cálculo, no el desplazamiento en el navegador.
 - La misma palabra dos veces en una frase comparte respuesta en la caché.
 - Importar un archivo con `activo: true` en un navegador que ya tiene clave deja el modelo activado.
 - Sonnet y Opus piensan siempre: tardan y cuestan más que Haiku para la misma tarea.

@@ -1,19 +1,25 @@
-// Decides whether to ask which sense fits, asks, and says where that sense is.
-// It never throws: everything ends in a status the tooltip understands.
+// Decides whether to ask the model, asks, and says where the sense that fits is
+// or, for a word found nowhere, how the model translates it. It never throws:
+// everything ends in a status the tooltip understands.
 import type { Query, Resolution } from '../resolve';
-import { cacheKey, type ChoiceCache } from './cache';
-import { candidatesOf, type SenseAddress } from './candidates';
-import { ChooserError, type SenseChooser } from './chooser';
-import { inRange } from './interpret';
+import { cacheKey, translationKey, type ChoiceCache } from './cache';
+import { candidatesOf, MAX_SENTENCE, type SenseAddress } from './candidates';
+import { ChooserError, type SenseChooser, type Translator } from './chooser';
+import { cleanTranslation, inRange } from './interpret';
 import type { ModelSettings } from './settings';
 
 export interface SenseAnswer {
-  estado: 'apagado' | 'omitido' | 'sin-eleccion' | 'elegida' | 'error';
+  estado: 'apagado' | 'omitido' | 'sin-eleccion' | 'elegida' | 'traducida' | 'error';
   /** Why nothing was asked, when it is off. */
   motivo?: 'desactivado' | 'sin-clave';
   eleccion?: SenseAddress;
+  /** Written by the model: the only text of its own that is shown. */
+  traduccion?: string;
   mensaje?: string;
 }
+
+/** A longer "word" is not one, and is not sent. */
+export const MAX_WORD = 60;
 
 const FAILED = 'No se pudo consultar al modelo.';
 
@@ -24,16 +30,37 @@ export interface SuggesterDeps {
   resolve(query: Query): Promise<Resolution>;
   cache: ChoiceCache;
   chooser: SenseChooser;
+  translator: Translator;
   signal(): AbortSignal;
 }
 
-export function createSuggester({ settings, hasKey, resolve, cache, chooser, signal }: SuggesterDeps) {
+export function createSuggester({ settings, hasKey, resolve, cache, chooser, translator, signal }: SuggesterDeps) {
+  async function translate(
+    input: { palabra: string; oracion: string },
+    modelo: ModelSettings['modelo'],
+    onPending: () => void,
+  ): Promise<SenseAnswer> {
+    if (input.oracion.length > MAX_SENTENCE || input.palabra.length > MAX_WORD) return { estado: 'omitido' };
+    const text = await cache.resolve(
+      await translationKey(input),
+      async () => {
+        const { traduccion } = await translator({ ...input, modelo, signal: signal() });
+        return cleanTranslation(traduccion) ?? '';
+      },
+      onPending,
+    );
+    return text ? { estado: 'traducida', traduccion: text } : { estado: 'sin-eleccion' };
+  }
+
   return async function suggest(query: Query, onPending: () => void): Promise<SenseAnswer> {
     try {
       const { activo, modelo } = await settings();
       if (!activo) return { estado: 'apagado', motivo: 'desactivado' };
       if (!(await hasKey())) return { estado: 'apagado', motivo: 'sin-clave' };
       const resolution = await resolve(query);
+      if (resolution.secciones.length === 0) {
+        return await translate({ palabra: query.palabra, oracion: resolution.oracion }, modelo, onPending);
+      }
       const candidates = candidatesOf(resolution);
       if (!candidates) return { estado: 'omitido' };
 

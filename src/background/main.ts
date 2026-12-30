@@ -1,6 +1,7 @@
 // Owns the glossary, the dictionary, the saved words and the API key. It reads
 // files packaged with the extension; only when the user has turned the model on,
-// with their own key, is a word and its sentence sent to Anthropic.
+// with their own key, is a word and its sentence sent to Anthropic: to pick one
+// of the senses shown or, when there is none, to translate the word.
 import glossaryEntries from '../../data/glosario.json';
 import { analyzePhrase, searchTerm } from '../core/analyze';
 import { createShardDictionary, type Attribution, type Shard } from '../core/dictionary';
@@ -127,6 +128,7 @@ const suggest = createSuggester({
   resolve: async (query) => resolve(query, { glossary: await glossary(), dictionary }),
   cache,
   chooser: anthropic.chooser,
+  translator: anthropic.translator,
   // Above the two attempts of the client: whatever happens, the wait ends.
   signal: () => AbortSignal.timeout(35_000),
 });

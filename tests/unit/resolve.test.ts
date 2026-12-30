@@ -11,15 +11,31 @@ const term = (termino: string, variantes: string[] = []) => ({
   revisado: false,
 });
 
+const entry = (word: string, categoria?: string): DictionaryEntry => ({
+  fuente: 'dev',
+  ...(categoria ? { categoria } : {}),
+  acepciones: [{ texto: `es:${word}` }],
+});
+
 const words: Record<string, DictionaryEntry[]> = Object.fromEntries(
   ['decide', 'carry', 'carry out', 'carried', 'throughput', 'system', 'out'].map((word) => [
     word,
-    [{ acepciones: [`es:${word}`] }],
+    [entry(word)],
   ]),
 );
+words['set up'] = [entry('set up', 'locución verbal transitiva')];
+words['look for'] = [entry('look for', 'verbo')];
+words['head out'] = [entry('head out', 'adverbio')];
+words['roll out'] = [entry('roll out', 'sustantivo'), entry('roll out', 'verbo')];
+words['glim'] = [entry('glim')];
+words['glimmed'] = [entry('glimmed')];
+const lemmas: Record<string, string[]> = { glommen: ['glim'], glimmed: ['decide'] };
 const deps = {
   glossary: createGlossary([term('throughput'), term('bounded context', ['bounded contexts'])]),
-  dictionary: { lookup: async (headword: string) => words[headword] ?? null },
+  dictionary: {
+    lookup: async (headword: string) => words[headword] ?? null,
+    lemmas: async (headword: string) => lemmas[headword] ?? [],
+  },
 };
 
 async function run(oracion: string, palabra: string) {
@@ -72,6 +88,27 @@ describe('resolve', () => {
 
   it('returns no sections instead of guessing', async () => {
     expect((await run('He said zyglow loudly.', 'zyglow')).secciones).toEqual([]);
+  });
+
+  it('accepts a separated expression only when the entry is a verb', async () => {
+    expect(await summary('We set the lamp up.', 'set')).toEqual(['expresion:set up']);
+    expect(await summary('Roll the mat out.', 'out')).toEqual(['expresion:roll out', 'diccionario:out']);
+    expect(await summary('Keep your head well out.', 'head')).toEqual([]);
+  });
+
+  it('does not separate through other particles, but still matches them side by side', async () => {
+    expect(await summary('Look it up for me.', 'Look')).toEqual([]);
+    expect(await summary('We look for it.', 'look')).toEqual(['expresion:look for']);
+    expect(await summary('A head out of water.', 'head')).toEqual(['expresion:head out']);
+  });
+
+  it('follows the lemma declared by the dictionary before guessing', async () => {
+    const [section] = (await run('Glommen.', 'Glommen')).secciones;
+    expect(section).toMatchObject({ termino: 'glim', formaBase: 'glim' });
+  });
+
+  it('prefers the clicked word over a declared lemma', async () => {
+    expect(await summary('Glimmed.', 'Glimmed')).toEqual(['diccionario:glimmed']);
   });
 
   it('copes with an offset that matches no word', async () => {

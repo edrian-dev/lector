@@ -1,557 +1,68 @@
 {
- "atribucion": {
-  "nombre": "Diccionario de prueba",
-  "licencia": "Uso interno de desarrollo",
-  "url": "",
-  "texto": "Datos de prueba escritos a mano para Lector. No es un diccionario completo."
- },
- "palabras": {
-  "3d": [
-   {
-    "categoria": "adjetivo",
-    "acepciones": [
-     "tridimensional"
-    ]
-   }
+  "fuentes": [
+    {"id":"dev","nombre":"Diccionario de prueba","licencia":"Uso interno de desarrollo","licenciaUrl":"","url":"","texto":"Datos de prueba escritos a mano para Lector. No es un diccionario completo."}
   ],
-  "appendix": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "apéndice (de un libro)",
-     "apéndice (del cuerpo)"
-    ]
-   }
-  ],
-  "apprentice": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "aprendiz"
-    ]
-   }
-  ],
-  "architect": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "arquitecto o arquitecta"
-    ]
-   }
-  ],
-  "arrive": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "llegar"
-    ]
-   }
-  ],
-  "bar": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "barra",
-     "banco de arena"
-    ]
-   }
-  ],
-  "bell": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "campana",
-     "timbre"
-    ]
-   }
-  ],
-  "board": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "tabla",
-     "junta directiva"
-    ]
-   }
-  ],
-  "book": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "libro"
-    ]
-   },
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "reservar"
-    ]
-   }
-  ],
-  "breakwater": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "rompeolas"
-    ]
-   }
-  ],
-  "build": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "construir"
-    ]
-   }
-  ],
-  "calm": [
-   {
-    "categoria": "adjetivo",
-    "acepciones": [
-     "tranquilo, en calma"
-    ]
-   }
-  ],
-  "careful": [
-   {
-    "categoria": "adjetivo",
-    "acepciones": [
-     "cuidadoso"
-    ]
-   }
-  ],
-  "carry": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "llevar, cargar",
-     "transportar"
-    ]
-   }
-  ],
-  "carry out": [
-   {
-    "categoria": "verbo compuesto",
-    "acepciones": [
-     "llevar a cabo",
-     "cumplir (una orden o una promesa)"
-    ]
-   }
-  ],
-  "channel": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "canal",
-     "cauce navegable"
-    ]
-   }
-  ],
-  "chart": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "carta náutica",
-     "gráfico"
-    ]
-   }
-  ],
-  "choice": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "elección",
-     "opción"
-    ]
-   }
-  ],
-  "column": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "columna"
-    ]
-   }
-  ],
-  "crew": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "tripulación",
-     "cuadrilla"
-    ]
-   }
-  ],
-  "crossing": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "travesía",
-     "cruce"
-    ]
-   }
-  ],
-  "dawn": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "amanecer"
-    ]
-   }
-  ],
-  "decide": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "decidir",
-     "resolver (una cuestión)"
-    ]
-   }
-  ],
-  "end": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "final, extremo"
-    ]
-   },
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "terminar"
-    ]
-   }
-  ],
-  "evening": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "tarde, anochecer"
-    ]
-   }
-  ],
-  "figure": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "cifra",
-     "figura"
-    ]
-   }
-  ],
-  "fleet": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "flota"
-    ]
-   }
-  ],
-  "fog": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "niebla"
-    ]
-   }
-  ],
-  "gate": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "puerta, compuerta"
-    ]
-   }
-  ],
-  "hand": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "mano",
-     "peón, marinero"
-    ]
-   },
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "entregar"
-    ]
-   }
-  ],
-  "harbour": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "puerto, dársena"
-    ]
-   }
-  ],
-  "hour": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "hora"
-    ]
-   }
-  ],
-  "hull": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "casco (de un barco)"
-    ]
-   }
-  ],
-  "keep": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "guardar, conservar",
-     "seguir (haciendo algo)"
-    ]
-   }
-  ],
-  "keeper": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "guardián, encargado"
-    ]
-   }
-  ],
-  "lamp": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "lámpara, farol"
-    ]
-   }
-  ],
-  "lantern": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "farol, linterna"
-    ]
-   }
-  ],
-  "ledger": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "libro de registro",
-     "libro mayor (contabilidad)"
-    ]
-   }
-  ],
-  "long-term": [
-   {
-    "categoria": "adjetivo",
-    "acepciones": [
-     "a largo plazo"
-    ]
-   }
-  ],
-  "noon": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "mediodía"
-    ]
-   }
-  ],
-  "pilot": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "práctico (de puerto)",
-     "piloto"
-    ]
-   }
-  ],
-  "plan": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "plan"
-    ]
-   },
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "planear"
-    ]
-   }
-  ],
-  "read": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "leer"
-    ]
-   }
-  ],
-  "run": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "correr",
-     "funcionar, ejecutar"
-    ]
-   }
-  ],
-  "set": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "colocar, poner",
-     "fijar"
-    ]
-   }
-  ],
-  "set up": [
-   {
-    "categoria": "verbo compuesto",
-    "acepciones": [
-     "montar, instalar",
-     "configurar",
-     "establecer"
-    ]
-   }
-  ],
-  "shallow": [
-   {
-    "categoria": "adjetivo",
-    "acepciones": [
-     "poco profundo"
-    ]
-   }
-  ],
-  "slowly": [
-   {
-    "categoria": "adverbio",
-    "acepciones": [
-     "despacio, lentamente"
-    ]
-   }
-  ],
-  "spring": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "primavera",
-     "resorte",
-     "manantial"
-    ]
-   }
-  ],
-  "system": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "sistema"
-    ]
-   }
-  ],
-  "throughput": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "rendimiento, cantidad procesada"
-    ]
-   }
-  ],
-  "tide": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "marea"
-    ]
-   }
-  ],
-  "trade-off": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "compensación, concesión mutua"
-    ]
-   }
-  ],
-  "twice": [
-   {
-    "categoria": "adverbio",
-    "acepciones": [
-     "dos veces"
-    ]
-   }
-  ],
-  "walk": [
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "caminar"
-    ]
-   }
-  ],
-  "walk away": [
-   {
-    "categoria": "verbo compuesto",
-    "acepciones": [
-     "marcharse, alejarse"
-    ]
-   }
-  ],
-  "wall": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "muro, pared"
-    ]
-   }
-  ],
-  "water": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "agua"
-    ]
-   },
-   {
-    "categoria": "verbo",
-    "acepciones": [
-     "regar"
-    ]
-   }
-  ],
-  "weather-beaten": [
-   {
-    "categoria": "adjetivo",
-    "acepciones": [
-     "curtido por la intemperie"
-    ]
-   }
-  ],
-  "well": [
-   {
-    "categoria": "adverbio",
-    "acepciones": [
-     "bien"
-    ]
-   },
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "pozo"
-    ]
-   }
-  ],
-  "wick": [
-   {
-    "categoria": "sustantivo",
-    "acepciones": [
-     "mecha"
-    ]
-   }
-  ]
- }
+  "palabras": {
+    "3d": { "entradas": [{"fuente":"dev","categoria":"adjetivo","acepciones":[{"texto":"tridimensional"}]}] },
+    "appendix": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"apéndice (de un libro)"},{"texto":"apéndice (del cuerpo)"}]}] },
+    "apprentice": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"aprendiz"}]}] },
+    "architect": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"arquitecto o arquitecta"}]}] },
+    "arrive": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"llegar"}]}] },
+    "bar": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"barra"},{"texto":"banco de arena"}]}] },
+    "bell": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"campana"},{"texto":"timbre"}]}] },
+    "board": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"tabla"},{"texto":"junta directiva"}]}] },
+    "book": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"libro"}]},{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"reservar"}]}] },
+    "breakwater": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"rompeolas"}]}] },
+    "build": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"construir"}]}] },
+    "calm": { "entradas": [{"fuente":"dev","categoria":"adjetivo","acepciones":[{"texto":"tranquilo, en calma"}]}] },
+    "careful": { "entradas": [{"fuente":"dev","categoria":"adjetivo","acepciones":[{"texto":"cuidadoso"}]}] },
+    "carry": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"llevar, cargar"},{"texto":"transportar"}]}] },
+    "carry out": { "entradas": [{"fuente":"dev","categoria":"verbo compuesto","acepciones":[{"texto":"llevar a cabo"},{"texto":"cumplir (una orden o una promesa)"}]}] },
+    "channel": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"canal"},{"texto":"cauce navegable"}]}] },
+    "chart": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"carta náutica"},{"texto":"gráfico"}]}] },
+    "choice": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"elección"},{"texto":"opción"}]}] },
+    "column": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"columna"}]}] },
+    "crew": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"tripulación"},{"texto":"cuadrilla"}]}] },
+    "crossing": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"travesía"},{"texto":"cruce"}]}] },
+    "dawn": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"amanecer"}]}] },
+    "decide": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"decidir"},{"texto":"resolver (una cuestión)"}]}] },
+    "end": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"final, extremo"}]},{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"terminar"}]}] },
+    "evening": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"tarde, anochecer"}]}] },
+    "figure": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"cifra"},{"texto":"figura"}]}] },
+    "fleet": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"flota"}]}] },
+    "fog": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"niebla"}]}] },
+    "gate": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"puerta, compuerta"}]}] },
+    "hand": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"mano"},{"texto":"peón, marinero"}]},{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"entregar"}]}] },
+    "harbour": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"puerto, dársena"}]}] },
+    "hour": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"hora"}]}] },
+    "hull": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"casco (de un barco)"}]}] },
+    "keep": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"guardar, conservar"},{"texto":"seguir (haciendo algo)"}]}] },
+    "keeper": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"guardián, encargado"}]}] },
+    "lamp": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"lámpara, farol"}]}] },
+    "lantern": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"farol, linterna"}]}] },
+    "ledger": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"libro de registro"},{"texto":"libro mayor (contabilidad)"}]}] },
+    "long-term": { "entradas": [{"fuente":"dev","categoria":"adjetivo","acepciones":[{"texto":"a largo plazo"}]}] },
+    "noon": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"mediodía"}]}] },
+    "pilot": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"práctico (de puerto)"},{"texto":"piloto"}]}] },
+    "plan": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"plan"}]},{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"planear"}]}] },
+    "read": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"leer"}]}] },
+    "run": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"correr"},{"texto":"funcionar, ejecutar"}]}] },
+    "set": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"colocar, poner"},{"texto":"fijar"}]}] },
+    "set up": { "entradas": [{"fuente":"dev","categoria":"verbo compuesto","acepciones":[{"texto":"montar, instalar"},{"texto":"configurar"},{"texto":"establecer"}]}] },
+    "shallow": { "entradas": [{"fuente":"dev","categoria":"adjetivo","acepciones":[{"texto":"poco profundo"}]}] },
+    "slowly": { "entradas": [{"fuente":"dev","categoria":"adverbio","acepciones":[{"texto":"despacio, lentamente"}]}] },
+    "spring": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"primavera"},{"texto":"resorte"},{"texto":"manantial"}]}] },
+    "system": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"sistema"}]}] },
+    "throughput": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"rendimiento, cantidad procesada"}]}] },
+    "tide": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"marea"}]}] },
+    "trade-off": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"compensación, concesión mutua"}]}] },
+    "twice": { "entradas": [{"fuente":"dev","categoria":"adverbio","acepciones":[{"texto":"dos veces"}]}] },
+    "walk": { "entradas": [{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"caminar"}]}] },
+    "walk away": { "entradas": [{"fuente":"dev","categoria":"verbo compuesto","acepciones":[{"texto":"marcharse, alejarse"}]}] },
+    "wall": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"muro, pared"}]}] },
+    "water": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"agua"}]},{"fuente":"dev","categoria":"verbo","acepciones":[{"texto":"regar"}]}] },
+    "weather-beaten": { "entradas": [{"fuente":"dev","categoria":"adjetivo","acepciones":[{"texto":"curtido por la intemperie"}]}] },
+    "well": { "entradas": [{"fuente":"dev","categoria":"adverbio","acepciones":[{"texto":"bien"}]},{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"pozo"}]}] },
+    "wick": { "entradas": [{"fuente":"dev","categoria":"sustantivo","acepciones":[{"texto":"mecha"}]}] }
+  }
 }

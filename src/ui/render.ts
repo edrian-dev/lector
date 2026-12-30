@@ -1,5 +1,5 @@
 // Builds the tooltip content. Data is only ever inserted as text.
-import type { Attribution } from '../core/dictionary';
+import type { Attribution, DictionaryEntry, SourceId } from '../core/dictionary';
 import type { DictionarySection, GlossarySection, Resolution, Section } from '../core/resolve';
 
 type Child = Node | string;
@@ -26,8 +26,15 @@ export function sentenceParagraph(oracion: string, palabra: string, offset: numb
 }
 
 /** Moves focus with the arrow keys; choosing is a separate, explicit action. */
-function radioGroup(label: string, senses: { text: string; category?: string }[]): HTMLElement {
-  const radios = senses.map(({ text, category }, position) => {
+interface SenseOption {
+  text: string;
+  /** Category, and the headword when its casing matters. */
+  prefix: string;
+  gloss: string | undefined;
+}
+
+function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
+  const radios = senses.map(({ text, prefix, gloss }, position) => {
     const radio = el('button', {
       type: 'button',
       class: 'sense',
@@ -35,8 +42,9 @@ function radioGroup(label: string, senses: { text: string; category?: string }[]
       'aria-checked': 'false',
       tabindex: position === 0 ? '0' : '-1',
     });
-    if (category) radio.append(el('span', { class: 'category' }, `${category} · `));
+    if (prefix) radio.append(el('span', { class: 'category' }, `${prefix} · `));
     radio.append(text);
+    if (gloss) radio.append(' ', el('span', { class: 'gloss', lang: 'en' }, gloss));
     return radio;
   });
   const group = el('div', { role: 'radiogroup', 'aria-label': label }, ...radios);
@@ -74,7 +82,34 @@ function glossarySection(section: GlossarySection): HTMLElement {
   return element;
 }
 
-function dictionarySection(section: DictionarySection, source: Attribution): HTMLElement {
+/** One block per source, in the order the entries come. */
+function sourceGroups(
+  term: string,
+  entries: readonly DictionaryEntry[],
+  sources: ReadonlyMap<SourceId, Attribution>,
+): HTMLElement[] {
+  const senses = new Map<SourceId, SenseOption[]>();
+  for (const { fuente, categoria, lema, acepciones } of entries) {
+    const list = senses.get(fuente) ?? [];
+    const prefix = [lema, categoria].filter(Boolean).join(' · ');
+    list.push(...acepciones.map(({ texto, glosa }) => ({ text: texto, prefix, gloss: glosa })));
+    senses.set(fuente, list);
+  }
+  return [...senses].map(([id, list]) => {
+    const name = sources.get(id)?.nombre ?? id;
+    return el(
+      'div',
+      { class: 'source', 'data-fuente': id },
+      el('p', { class: 'note' }, `Fuente: ${name}`),
+      radioGroup(`Acepciones de ${term} (${name})`, list),
+    );
+  });
+}
+
+function dictionarySection(
+  section: DictionarySection,
+  sources: ReadonlyMap<SourceId, Attribution>,
+): HTMLElement {
   const element = el(
     'section',
     { 'data-origen': section.origen },
@@ -82,37 +117,48 @@ function dictionarySection(section: DictionarySection, source: Attribution): HTM
     el('h3', { lang: 'en' }, section.termino),
   );
   if (section.formaBase) element.append(el('p', { class: 'note' }, `Forma base: ${section.formaBase}`));
-  const senses = section.entradas.flatMap(({ categoria, acepciones }) =>
-    acepciones.map((text) => (categoria ? { text, category: categoria } : { text })),
-  );
-  element.append(
-    radioGroup(`Acepciones de ${section.termino}`, senses),
-    el('p', { class: 'note' }, `Fuente: ${source.nombre}`),
-  );
+  element.append(...sourceGroups(section.termino, section.entradas, sources));
   return element;
 }
 
-function footer(sections: readonly Section[], source: Attribution): HTMLElement {
+/** Short credit per source shown, with the full text one disclosure away. */
+function footer(
+  sections: readonly Section[],
+  sources: ReadonlyMap<SourceId, Attribution>,
+): HTMLElement {
   const element = el('footer');
   if (sections.some((section) => section.origen === 'glosario')) {
     element.append(el('p', {}, 'Glosario: redacción propia de Lector.'));
   }
-  if (sections.some((section) => section.origen !== 'glosario')) {
-    element.append(el('p', {}, `${source.nombre} (${source.licencia}). ${source.texto}`));
-    if (source.url.startsWith('https://')) {
-      element.append(el('a', { href: source.url, target: '_blank', rel: 'noopener noreferrer' }, source.url));
-    }
+  const used = new Set(
+    sections.flatMap((section) =>
+      section.origen === 'glosario' ? [] : section.entradas.map(({ fuente }) => fuente),
+    ),
+  );
+  const credited = [...sources.values()].filter((source) => used.has(source.id));
+  if (credited.length === 0) return element;
+
+  element.prepend(
+    el('p', {}, credited.map(({ nombre, licencia }) => `${nombre} (${licencia})`).join(' · ')),
+  );
+  const details = el('details', {}, el('summary', {}, 'Fuentes'));
+  for (const { texto, url, licenciaUrl } of credited) {
+    details.append(el('p', {}, texto));
+    if (url) details.append(el('p', {}, url));
+    if (licenciaUrl) details.append(el('p', {}, `Licencia: ${licenciaUrl}`));
   }
+  element.append(details);
   return element;
 }
 
-export function resultContent(result: Resolution, source: Attribution): HTMLElement[] {
+export function resultContent(result: Resolution, attributions: Attribution[]): HTMLElement[] {
   if (result.secciones.length === 0) {
     const message = `Sin resultados para «${result.consulta}». No hay entrada en el glosario ni en el diccionario.`;
     return [el('p', { class: 'empty' }, message)];
   }
+  const sources = new Map(attributions.map((source) => [source.id, source]));
   const sections = result.secciones.map((section) =>
-    section.origen === 'glosario' ? glossarySection(section) : dictionarySection(section, source),
+    section.origen === 'glosario' ? glossarySection(section) : dictionarySection(section, sources),
   );
-  return [...sections, footer(result.secciones, source)];
+  return [...sections, footer(result.secciones, sources)];
 }

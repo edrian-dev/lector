@@ -267,6 +267,21 @@ test('is usable with the keyboard', async () => {
   await expect(dialog).toHaveCount(0);
 });
 
+test('shows the full attribution inside the tooltip, from the keyboard', async () => {
+  await lookUp(page, 'keeper');
+  const dialog = dialogOf(page);
+  const credit = dialog.getByText('Datos de prueba escritos a mano');
+  await expect(dialog.locator('footer')).toContainText('Diccionario de prueba (Uso interno de desarrollo)');
+  await expect(dialog.locator('.source .note')).toHaveText('Fuente: Diccionario de prueba');
+  await expect(credit).toBeHidden();
+
+  await dialog.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(credit).toBeVisible();
+  await expect(dialog).toHaveCount(1);
+  expect(page.url()).toContain('reader.html');
+});
+
 test('follows the theme of the reader', async () => {
   const colours = async () => {
     await lookUp(page, 'keeper');
@@ -303,7 +318,9 @@ test('keeps the dictionary in the worker and reads only the needed shard', async
   await lookUp(page, 'Systems');
   const fetched = await worker.evaluate(() => (globalThis as unknown as { fetched: string[] }).fetched);
   const root = worker.url().replace(/background\.js$/, '');
-  expect(fetched.sort()).toEqual([`${root}dict/ATTRIBUTION.json`, `${root}dict/sy.json`]);
+  expect(fetched.sort()).toEqual(
+    ['ATTRIBUTION.json', 'INDEX.json', 's_sy.json'].map((name) => `${root}dict/${name}`),
+  );
 });
 
 test('asks for a reload when the extension context is gone', async () => {

@@ -142,6 +142,8 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
 
   const options = { capture: true, signal: listeners.signal };
   closeButton.addEventListener('click', close);
+  // Opening "Fuentes" changes the height, which may require a new place.
+  dialog.addEventListener('toggle', schedule, options);
   document.addEventListener(
     'keydown',
     (event) => {
@@ -181,7 +183,7 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
   return {
     show(response) {
       if (!response.ok) return this.fail('No se pudo completar la consulta. Inténtalo de nuevo.');
-      settle('listo', '', resultContent(response.result, response.atribucion));
+      settle('listo', '', resultContent(response.result, response.atribuciones));
     },
     fail(message) {
       settle('error', message, []);

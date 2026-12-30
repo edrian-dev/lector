@@ -7,7 +7,7 @@ export interface LookupRequest extends Query {
 }
 
 export type LookupResponse =
-  | { ok: true; result: Resolution; atribucion: Attribution }
+  | { ok: true; result: Resolution; atribuciones: Attribution[] }
   | { ok: false; error: string };
 
 export function isLookupRequest(message: unknown): message is LookupRequest {

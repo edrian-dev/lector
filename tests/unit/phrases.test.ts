@@ -6,7 +6,7 @@ function candidates(sentence: string, word: string): string[] {
   const tokens = tokenize(sentence);
   const index = tokens.findIndex((token) => token.word === word);
   expect(index).toBeGreaterThan(-1);
-  return phraseCandidates(sentence, tokens, index);
+  return phraseCandidates(sentence, tokens, index).map(({ text }) => text);
 }
 
 describe('phraseCandidates', () => {
@@ -36,6 +36,26 @@ describe('phraseCandidates', () => {
     expect(candidates('set a b c up', 'set')).toContain('set up');
     expect(candidates('set a b c d up', 'set')).not.toContain('set up');
   });
+
+  it('marks only the separated candidates as gapped', () => {
+    const tokens = tokenize('We set the system up');
+    expect(phraseCandidates('We set the system up', tokens, 1)).toContainEqual({
+      text: 'set up',
+      gapped: true,
+    });
+    const together = tokenize('We set up the system');
+    expect(phraseCandidates('We set up the system', together, 1)).toContainEqual({
+      text: 'set up',
+      gapped: false,
+    });
+  });
+
+  it.each(['to', 'for', 'with', 'in', 'on', 'into', 'about'])(
+    'does not separate a verb from "%s"',
+    (particle) => {
+      expect(candidates(`We set the system ${particle} it`, 'set')).not.toContain(`set ${particle}`);
+    },
+  );
 
   it('does not offer a separable verb for a word in the gap', () => {
     expect(candidates('We set the system up', 'system')).not.toContain('set up');

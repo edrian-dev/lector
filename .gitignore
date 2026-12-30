@@ -3,3 +3,5 @@ dist/
 dist-dev/
 test-results/
 playwright-report/
+data/sources/
+data/generated/

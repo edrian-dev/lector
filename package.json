@@ -8,6 +8,8 @@
     "build": "node scripts/build.mjs",
     "build:dev": "node scripts/build.mjs --dev",
     "serve": "node scripts/serve.mjs",
+    "dict:fetch": "node scripts/dict-fetch.mjs",
+    "dict:build": "node scripts/dict-build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "pnpm build:dev && playwright test",

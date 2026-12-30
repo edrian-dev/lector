@@ -7,6 +7,8 @@ import { phraseCandidates } from './phrases';
 import { tokenize } from './segment';
 
 const MAX_EXPRESSIONS = 3;
+// "verbo", "verbo transitivo", "locución verbal"... but not "adverbio".
+const VERB_CATEGORY = /^(locución )?verb(o|al)\b/;
 
 export interface Query {
   palabra: string;
@@ -53,7 +55,7 @@ export async function resolve(query: Query, { glossary, dictionary }: Sources): 
   const forms = baseForms(palabra);
 
   const terms = new Set<GlossaryEntry>();
-  for (const candidate of [...phrases, ...forms]) {
+  for (const candidate of [...phrases.map(({ text }) => text), ...forms]) {
     const entry = glossary.find(candidate);
     if (entry) terms.add(entry);
   }
@@ -65,18 +67,23 @@ export async function resolve(query: Query, { glossary, dictionary }: Sources): 
     revisado,
   }));
 
-  const found = await Promise.all(phrases.map((phrase) => dictionary.lookup(phrase)));
+  const found = await Promise.all(phrases.map(({ text }) => dictionary.lookup(text)));
   let expressions = 0;
   for (const [position, entradas] of found.entries()) {
+    const { text, gapped } = phrases[position]!;
     if (!entradas || expressions === MAX_EXPRESSIONS) continue;
+    if (gapped && !entradas.some(({ categoria }) => VERB_CATEGORY.test(categoria ?? ''))) continue;
     expressions += 1;
-    secciones.push({ origen: 'expresion', termino: phrases[position]!, entradas });
+    secciones.push({ origen: 'expresion', termino: text, entradas });
   }
 
-  for (const form of forms) {
+  // The word as clicked, then the lemma the dictionary declares, then guesses.
+  const [exact = '', ...guesses] = forms;
+  const declared = exact ? await dictionary.lemmas(exact) : [];
+  for (const form of new Set([exact, ...declared, ...guesses])) {
     const entradas = await dictionary.lookup(form);
     if (!entradas) continue;
-    const base = form === forms[0] ? {} : { formaBase: form };
+    const base = form === exact ? {} : { formaBase: form };
     secciones.push({ origen: 'diccionario', termino: form, ...base, entradas });
     break;
   }

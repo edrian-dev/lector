@@ -90,6 +90,11 @@ h3 { margin: 0 0 4px; font-size: 14px; }
   text-align: left;
   cursor: pointer;
 }
+.gloss { color: var(--muted); font-size: 12px; font-style: italic; }
+.gloss::before { content: '('; }
+.gloss::after { content: ')'; }
+.source { margin-top: 6px; }
+summary { width: fit-content; color: var(--accent); cursor: pointer; }
 .sense[aria-checked='true'] { border-color: var(--accent); background: var(--accent-bg); }
 
 .status:empty { display: none; }

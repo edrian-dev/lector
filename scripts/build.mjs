@@ -1,5 +1,6 @@
 // Builds the extension into dist/ (production) or dist-dev/ (with --dev).
 // Usage: node scripts/build.mjs [--dev] [--dictionary=<path to a source JSON>]
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,12 +8,14 @@ import { build } from 'esbuild';
 // Node strips the types of this module on import; it must stay free of
 // non-erasable TypeScript syntax (enforced by `erasableSyntaxOnly`).
 import { createManifest } from '../src/manifest.ts';
-import { buildShards, parseDictionarySource } from '../src/core/dictionary.ts';
+import { buildShards, parseDictionarySource, SHARD_LIMIT_BYTES } from '../src/core/dictionary.ts';
 import { parseGlossary } from '../src/core/glossary.ts';
 
-// Input of the packaged dictionary. A converter for the chosen source only has
-// to produce a file with this shape and be named here (or passed as a flag).
-const DICTIONARY_INPUT = 'data/dictionary-dev.json';
+// Inputs of the packaged dictionary. Development builds stay small, offline and
+// deterministic; production uses the file written by scripts/dict-build.mjs.
+const DEV_DICTIONARY = 'data/dictionary-dev.json';
+const GENERATED_DICTIONARY = 'data/generated/dictionary.json';
+const DATA_LICENSE = 'data/LICENSE-DATOS.md';
 const GLOSSARY_INPUT = 'data/glosario.json';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,7 +23,19 @@ const dev = process.argv.includes('--dev');
 const outDir = path.join(root, dev ? 'dist-dev' : 'dist');
 
 const flag = process.argv.find((argument) => argument.startsWith('--dictionary='));
-const dictionaryInput = flag ? flag.slice('--dictionary='.length) : DICTIONARY_INPUT;
+const dictionaryInput = flag
+  ? flag.slice('--dictionary='.length)
+  : dev
+    ? DEV_DICTIONARY
+    : GENERATED_DICTIONARY;
+
+if (!existsSync(path.resolve(root, dictionaryInput))) {
+  console.error(`Missing dictionary: ${dictionaryInput}`);
+  if (dictionaryInput === GENERATED_DICTIONARY) {
+    console.error('Run first: pnpm dict:fetch && pnpm dict:build');
+  }
+  process.exit(1);
+}
 
 /** @param {string} file */
 const readJson = async (file) => JSON.parse(await readFile(path.resolve(root, file), 'utf8'));
@@ -60,10 +75,18 @@ await copyFile(path.join(root, 'src/content/content.css'), path.join(outDir, 'co
 
 const dictDir = path.join(outDir, 'dict');
 await mkdir(dictDir, { recursive: true });
-for (const [key, shard] of buildShards(dictionary)) {
-  await writeFile(path.join(dictDir, `${key}.json`), JSON.stringify(shard));
+const { shards, split } = buildShards(dictionary);
+/** @type {[string, number][]} */
+const sizes = [];
+for (const [key, shard] of shards) {
+  const json = JSON.stringify(shard);
+  // The "s_" prefix avoids names that some systems reserve, such as "con.json".
+  await writeFile(path.join(dictDir, `s_${key}.json`), json);
+  sizes.push([`s_${key}.json`, Buffer.byteLength(json)]);
 }
-await writeFile(path.join(dictDir, 'ATTRIBUTION.json'), JSON.stringify(dictionary.atribucion));
+await writeFile(path.join(dictDir, 'INDEX.json'), JSON.stringify({ split }));
+await writeFile(path.join(dictDir, 'ATTRIBUTION.json'), JSON.stringify(dictionary.fuentes));
+await copyFile(path.join(root, DATA_LICENSE), path.join(dictDir, 'LICENSE-DATOS.md'));
 
 await writeFile(
   path.join(outDir, 'manifest.json'),
@@ -71,3 +94,11 @@ await writeFile(
 );
 
 console.log(`Built ${dev ? 'development' : 'production'} extension in ${path.relative(root, outDir)}/`);
+
+sizes.sort((a, b) => b[1] - a[1]);
+const kb = (/** @type {number} */ bytes) => `${(bytes / 1000).toFixed(1)} kB`;
+const total = sizes.reduce((sum, [, bytes]) => sum + bytes, 0);
+console.log(`Dictionary: ${sizes.length} shards, ${kb(total)} in total, ${split.length} split prefixes`);
+console.log(`Largest: ${sizes.slice(0, 3).map(([name, bytes]) => `${name} ${kb(bytes)}`).join(', ')}`);
+const heavy = sizes.filter(([, bytes]) => bytes > SHARD_LIMIT_BYTES);
+if (heavy.length > 0) console.warn(`Above ${kb(SHARD_LIMIT_BYTES)}: ${heavy.map(([name]) => name).join(', ')}`);

@@ -6,9 +6,17 @@ import type { WordMatch } from './segment';
 const MAX_TOKENS = 5;
 const MAX_GAP = 3;
 
-const PARTICLES = new Set(
-  'up out off down in on over away back through into with for to about around apart along'.split(' '),
+// Only these adverbial particles may sit apart from their verb. Prepositions
+// such as "to", "for" or "on" matched too many unrelated words.
+const SEPARABLE_PARTICLES = new Set(
+  'up out off down over away back apart along around through'.split(' '),
 );
+
+export interface PhraseCandidate {
+  text: string;
+  /** The words are apart: only a verb can be split like this. */
+  gapped: boolean;
+}
 
 // Words that cannot head a separable verb.
 const NOT_A_VERB = new Set(
@@ -27,12 +35,12 @@ function variants(words: string[]): string[] {
   return result;
 }
 
-/** Candidate headwords, longest first. */
+/** Candidate headwords: side by side ones first, longest first. */
 export function phraseCandidates(
   sentence: string,
   tokens: readonly WordMatch[],
   index: number,
-): string[] {
+): PhraseCandidate[] {
   if (!tokens[index]) return [];
   const words = tokens.map((token) => token.word.toLowerCase().replaceAll('\u2019', "'"));
   // Only blank space joins two tokens: expressions never cross punctuation.
@@ -53,14 +61,21 @@ export function phraseCandidates(
   }
 
   // Separable verbs: "set the system up".
+  const apart: string[] = [];
   for (let verb = 0; verb < tokens.length; verb += 1) {
     for (let particle = verb + 2; particle <= verb + MAX_GAP + 1; particle += 1) {
       if (verb !== index && particle !== index) continue;
-      if (particle >= tokens.length || !PARTICLES.has(words[particle]!)) continue;
+      if (particle >= tokens.length || !SEPARABLE_PARTICLES.has(words[particle]!)) continue;
       if (NOT_A_VERB.has(words[verb]!) || !joined(verb, particle)) continue;
-      for (const form of baseForms(words[verb]!)) found.push(`${form} ${words[particle]}`);
+      for (const form of baseForms(words[verb]!)) apart.push(`${form} ${words[particle]}`);
     }
   }
 
-  return [...new Set(found)];
+  const together = new Set(found);
+  return [
+    ...[...together].map((text) => ({ text, gapped: false })),
+    ...[...new Set(apart)]
+      .filter((text) => !together.has(text))
+      .map((text) => ({ text, gapped: true })),
+  ];
 }

@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { migrate, VERSION } from '../../src/core/store/migrate';
+import { aparicion, entrada, stored } from './store-fixtures';
+
+describe('migrate', () => {
+  it.each([undefined, null, {}])('turns an empty store (%o) into an empty v1', (raw) => {
+    expect(migrate(raw)).toEqual(stored());
+  });
+
+  it('upgrades an older shape that had no settings', () => {
+    const old = { version: 0, entradas: { e1: entrada() }, apariciones: { a1: aparicion() } };
+    expect(migrate(old)).toEqual(stored([entrada()], [aparicion()]));
+    expect(old).not.toHaveProperty('ajustes');
+  });
+
+  it('leaves a current document as it is', () => {
+    const current = stored([entrada()], [aparicion()], false);
+    expect(migrate(current)).toEqual(current);
+  });
+
+  it('runs every step in order', () => {
+    const steps = [(data: object) => ({ ...data, path: 'a' }), (data: any) => ({ ...data, path: `${data.path}b` })];
+    expect(migrate({ version: 0 }, steps)).toMatchObject({ version: 2, path: 'ab' });
+  });
+
+  it.each([VERSION + 1, -1, 0.5, '1'])('refuses version %o', (version) => {
+    expect(() => migrate({ version })).toThrow(/versión/);
+  });
+
+  it.each(['text', 7, []])('refuses a value that is not a document: %o', (raw) => {
+    expect(() => migrate(raw)).toThrow();
+  });
+});

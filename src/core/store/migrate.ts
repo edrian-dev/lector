@@ -1,0 +1,40 @@
+// Brings a stored document up to the current version. Every step is pure.
+import type { Stored } from './types';
+
+export const VERSION = 1;
+
+type Data = Record<string, unknown>;
+export type Migration = (data: Data) => Data;
+
+const isRecord = (value: unknown): value is Data =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The step at position n turns version n into version n + 1. */
+export const MIGRATIONS: readonly Migration[] = [
+  // 0: nothing stored yet, or a document without settings.
+  (data) => ({
+    ...data,
+    entradas: isRecord(data['entradas']) ? data['entradas'] : {},
+    apariciones: isRecord(data['apariciones']) ? data['apariciones'] : {},
+    ajustes: isRecord(data['ajustes']) ? data['ajustes'] : { marcasVisibles: true },
+  }),
+];
+
+/**
+ * Throws on anything it does not understand, so that the caller never
+ * overwrites data written by a newer version.
+ */
+export function migrate(raw: unknown, steps: readonly Migration[] = MIGRATIONS): Stored {
+  if (raw !== undefined && raw !== null && !isRecord(raw)) {
+    throw new Error('Los datos guardados no tienen un formato reconocible.');
+  }
+  let data: Data = raw ?? {};
+  const version = data['version'] ?? 0;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0 || version > steps.length) {
+    throw new Error(
+      `Los datos usan una versión que esta extensión no conoce (${String(version)}). Actualiza Lector.`,
+    );
+  }
+  for (let at = version; at < steps.length; at += 1) data = { ...steps[at]!(data), version: at + 1 };
+  return data as unknown as Stored;
+}

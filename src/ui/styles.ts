@@ -101,7 +101,12 @@ h3 { margin: 0 0 4px; font-size: 14px; }
 summary { width: fit-content; color: var(--accent); cursor: pointer; }
 .sense[aria-checked='true'] { border-color: var(--accent); background: var(--accent-bg); }
 
+.sense.suggested { border: 2px dashed var(--accent); padding: 4px 8px; }
+.suggestion { display: inline-block; border: 1px solid var(--accent); border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 700; }
 .status:empty { display: none; }
+/* Kept in the tree while empty, so that what appears in it is announced. */
+.model { color: var(--muted); font-size: 12px; }
+.model:empty { margin: 0; }
 footer { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 footer p { margin: 0; }
 a { color: var(--accent); }

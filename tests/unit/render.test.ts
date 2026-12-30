@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Attribution } from '../../src/core/dictionary';
 import type { Resolution } from '../../src/core/resolve';
-import { resultContent } from '../../src/ui/render';
+import { markSuggestion, resultContent } from '../../src/ui/render';
 
 const source = (id: Attribution['id'], nombre: string): Attribution => ({
   id,
@@ -62,6 +62,28 @@ describe('resultContent', () => {
     expect(details.querySelector('summary')!.textContent).toBe('Fuentes');
     expect(details.textContent).toContain('Full credit of WikDict.');
     expect(details.textContent).toContain('https://example.invalid/license');
+  });
+
+  it('marks the suggested sense with a visible label, leaving all of them and the choice alone', () => {
+    const element = render();
+    const texts = () => [...element.querySelectorAll('.sense')].map((sense) => sense.textContent);
+    const before = texts();
+    const text = markSuggestion(element, { seccion: 0, entrada: 1, acepcion: 0 });
+    const marked = element.querySelectorAll('.sense.suggested');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.querySelector('.suggestion')!.textContent).toBe('Sugerida por el modelo');
+    expect(marked[0]!.getAttribute('aria-checked')).toBe('false');
+    // What saving it proposes does not include the label.
+    expect((marked[0] as HTMLElement).dataset['significado']).toBe('luz');
+    expect(text).toBe('luz');
+    expect(texts()[0]).toBe(before[0]);
+    expect(texts()).toHaveLength(2);
+  });
+
+  it('marks nothing for an address that is not on screen', () => {
+    const element = render();
+    expect(markSuggestion(element, { seccion: 1, entrada: 0, acepcion: 0 })).toBeNull();
+    expect(element.querySelector('.suggested')).toBeNull();
   });
 
   it('credits no dictionary when only the glossary answered', () => {

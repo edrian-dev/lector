@@ -2,12 +2,13 @@
 // or a typed search. Nothing inside the book is touched, and the Ranges are
 // held only while it is open.
 import { glossaryKey } from '../core/glossary';
+import type { SenseAnswer } from '../core/model/suggest';
 import { placeCorner, placeTooltip, type Box } from '../core/placement';
 import type { GlossarySection } from '../core/resolve';
 import type { TermInput } from '../core/store/reducers';
 import { send } from '../shared/store-messages';
 import { ensureShadow, readerTheme } from './host';
-import { el, type EditTerm } from './render';
+import { el, markSuggestion, type EditTerm } from './render';
 import { createSavePanel, type SavePort } from './saved';
 import { termForm } from './term';
 
@@ -32,6 +33,11 @@ export interface TooltipOptions {
   intro: Node[];
   /** Asks for the answer about `term` and builds it. Rejects with a message. */
   load: ((term: string, edit: EditTerm) => Promise<HTMLElement[]>) | null;
+  /**
+   * Asks which of the senses just shown fits. `onPending` says there is a wait.
+   * Never rejects.
+   */
+  suggest?: (onPending: () => void) => Promise<SenseAnswer>;
 }
 
 export interface Tooltip {
@@ -87,6 +93,7 @@ export function openTooltip(options: TooltipOptions): Tooltip {
   const closeButton = el('button', { type: 'button', class: 'close', 'aria-label': 'Cerrar' }, '×');
   const status = el('p', { class: 'status', role: 'status' });
   const results = el('div', { class: 'results' });
+  const model = el('p', { class: 'model', 'aria-live': 'polite' });
   const glossary = el('div', { class: 'glossary-editor' });
   const body = el('div', { class: 'body' });
   const panel =
@@ -94,7 +101,9 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     createSavePanel(port, { term: () => term, phrase: kind === 'frase', results, body, changed: () => position() });
   body.append(...intro);
   if (panel) body.append(panel.list);
-  body.append(status, glossary, results);
+  body.append(status, glossary);
+  if (options.suggest) body.append(model);
+  body.append(results);
   if (panel) body.append(panel.form);
 
   const dialog = el(
@@ -169,6 +178,8 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     const current = ++asked;
     status.textContent = 'Buscando…';
     dialog.dataset['estado'] = 'cargando';
+    model.replaceChildren();
+    delete dialog.dataset['modelo'];
     position();
     let content: HTMLElement[] = [];
     let problem = '';
@@ -183,6 +194,31 @@ export function openTooltip(options: TooltipOptions): Tooltip {
     results.replaceChildren(...content);
     dialog.dataset['estado'] = problem ? 'error' : 'listo';
     panel?.ready();
+    position();
+    if (!problem) void suggest(current);
+  }
+
+  /** After the local answer: it is complete and usable without this. */
+  async function suggest(current: number): Promise<void> {
+    if (!options.suggest) return;
+    // Closed, another lookup opened or asked again: the answer is not for this.
+    const stale = () => !open || current !== asked;
+    let answered = false;
+    const answer = await options.suggest(() => {
+      if (stale() || answered) return;
+      model.textContent = 'Consultando al modelo…';
+      position();
+    });
+    answered = true;
+    if (stale()) return;
+    model.replaceChildren();
+    if (answer.estado === 'error') model.textContent = answer.mensaje ?? '';
+    if (answer.estado === 'elegida' && answer.eleccion) {
+      const text = markSuggestion(results, answer.eleccion);
+      // Heard by a screen reader; on screen the label on the sense says it.
+      if (text !== null) model.append(el('span', { class: 'offscreen' }, `Sugerida por el modelo: ${text}`));
+    }
+    dialog.dataset['modelo'] = answer.estado;
     position();
   }
 

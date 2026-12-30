@@ -1,5 +1,6 @@
 // Builds the tooltip content. Data is only ever inserted as text.
 import type { Attribution, DictionaryEntry, SourceId } from '../core/dictionary';
+import type { SenseAddress } from '../core/model/candidates';
 import type { DictionarySection, GlossarySection, Resolution, Section } from '../core/resolve';
 
 type Child = Node | string;
@@ -31,10 +32,26 @@ interface SenseOption {
   /** Category, and the headword when its casing matters. */
   prefix: string;
   gloss: string | undefined;
+  /** Where it is in the resolution, for a suggestion to point at it. */
+  address?: string;
+}
+
+const addressOf = ({ seccion, entrada, acepcion }: SenseAddress) => `${seccion}.${entrada}.${acepcion}`;
+
+/**
+ * Marks the suggested sense with a label, without choosing, moving or hiding
+ * anything. Returns its text, or null when it is not there.
+ */
+export function markSuggestion(container: ParentNode, address: SenseAddress): string | null {
+  const sense = container.querySelector<HTMLElement>(`[data-direccion="${addressOf(address)}"]`);
+  if (!sense) return null;
+  sense.classList.add('suggested');
+  sense.append(' ', el('span', { class: 'suggestion' }, 'Sugerida por el modelo'));
+  return sense.dataset['significado'] ?? '';
 }
 
 function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
-  const radios = senses.map(({ text, prefix, gloss }, position) => {
+  const radios = senses.map(({ text, prefix, gloss, address }, position) => {
     const radio = el('button', {
       type: 'button',
       class: 'sense',
@@ -44,6 +61,7 @@ function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
     });
     // What saving this sense proposes as the meaning.
     radio.dataset['significado'] = text;
+    if (address) radio.dataset['direccion'] = address;
     if (prefix) radio.append(el('span', { class: 'category' }, `${prefix} · `));
     radio.append(text);
     if (gloss) radio.append(' ', el('span', { class: 'gloss', lang: 'en' }, gloss));
@@ -105,12 +123,20 @@ function sourceGroups(
   term: string,
   entries: readonly DictionaryEntry[],
   sources: ReadonlyMap<SourceId, Attribution>,
+  seccion: number,
 ): HTMLElement[] {
   const senses = new Map<SourceId, SenseOption[]>();
-  for (const { fuente, categoria, lema, acepciones } of entries) {
+  for (const [entrada, { fuente, categoria, lema, acepciones }] of entries.entries()) {
     const list = senses.get(fuente) ?? [];
     const prefix = [lema, categoria].filter(Boolean).join(' · ');
-    list.push(...acepciones.map(({ texto, glosa }) => ({ text: texto, prefix, gloss: glosa })));
+    list.push(
+      ...acepciones.map(({ texto, glosa }, acepcion) => ({
+        text: texto,
+        prefix,
+        gloss: glosa,
+        address: addressOf({ seccion, entrada, acepcion }),
+      })),
+    );
     senses.set(fuente, list);
   }
   return [...senses].map(([id, list]) => {
@@ -127,6 +153,7 @@ function sourceGroups(
 function dictionarySection(
   section: DictionarySection,
   sources: ReadonlyMap<SourceId, Attribution>,
+  seccion: number,
 ): HTMLElement {
   const element = el(
     'section',
@@ -135,7 +162,7 @@ function dictionarySection(
     el('h3', { lang: 'en' }, section.termino),
   );
   if (section.formaBase) element.append(el('p', { class: 'note' }, `Forma base: ${section.formaBase}`));
-  element.append(...sourceGroups(section.termino, section.entradas, sources));
+  element.append(...sourceGroups(section.termino, section.entradas, sources, seccion));
   return element;
 }
 
@@ -179,8 +206,10 @@ export function resultContent(
     return [el('p', { class: 'empty' }, message)];
   }
   const sources = new Map(attributions.map((source) => [source.id, source]));
-  const sections = result.secciones.map((section) =>
-    section.origen === 'glosario' ? glossarySection(section, edit) : dictionarySection(section, sources),
+  const sections = result.secciones.map((section, position) =>
+    section.origen === 'glosario'
+      ? glossarySection(section, edit)
+      : dictionarySection(section, sources, position),
   );
   return [...sections, footer(result.secciones, sources)];
 }

@@ -14,6 +14,7 @@ import { el, resultContent, sentenceParagraph, type EditTerm } from '../ui/rende
 import type { Choice, SavePort } from '../ui/saved';
 import { openTooltip, type Tooltip } from '../ui/tooltip';
 import { BOOK_CONTENT_ID, type Marks } from './marks';
+import { askSense } from './sense';
 
 const MANY_BLOCKS =
   'Lector no admite frases que abarquen varios párrafos. Selecciona dentro de uno solo.';
@@ -111,6 +112,7 @@ export function createOpener(marks: Marks, hideCard: () => void) {
         });
         return resultContent(result, atribuciones, edit);
       },
+      suggest: (onPending) => askSense({ palabra, oracion, offsetInSentence }, onPending),
     });
   }
 

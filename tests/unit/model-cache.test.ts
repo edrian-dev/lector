@@ -1,7 +1,7 @@
 // The cache runs in the service worker; Node's crypto.subtle stands in for it.
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { cacheKey, createChoiceCache, type CacheEntry } from '../../src/core/model/cache';
+import { cacheKey, createChoiceCache, translationKey, type CacheEntry } from '../../src/core/model/cache';
 
 const input = { palabra: 'bar', oracion: 'The bar hums.', candidatos: ['barra', 'banco de arena'] };
 
@@ -36,6 +36,27 @@ describe('cacheKey', () => {
       ].map(cacheKey),
     );
     expect(new Set(keys).size).toBe(5);
+  });
+});
+
+describe('translationKey', () => {
+  const word = { palabra: 'bar', oracion: 'The bar hums.' };
+
+  it('is a hash that changes with the word or the sentence', async () => {
+    const keys = await Promise.all(
+      [word, { ...word, palabra: 'hums' }, { ...word, oracion: 'The bar hummed.' }].map(translationKey),
+    );
+    for (const key of keys) expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(new Set(keys).size).toBe(3);
+    expect(await translationKey({ ...word })).toBe(keys[0]);
+  });
+
+  it('can never be the key of a choice between senses', async () => {
+    const choices = [
+      cacheKey({ ...word, candidatos: [] }),
+      cacheKey({ palabra: 'translation', oracion: word.palabra, candidatos: [word.oracion] }),
+    ];
+    expect(await Promise.all(choices)).not.toContain(await translationKey(word));
   });
 });
 
@@ -98,6 +119,32 @@ describe('createChoiceCache', () => {
     finish(1);
     expect(await late).toBe(1);
     expect(await cache.size()).toBe(0);
+  });
+
+  it('keeps translations, also "no translation", beside the stored choices of before', async () => {
+    let stored: unknown = [['old', 1]];
+    const cache = createChoiceCache({
+      read: async () => structuredClone(stored),
+      write: async (entries) => {
+        stored = structuredClone(entries);
+      },
+    });
+    let calls = 0;
+    const none = async () => {
+      calls += 1;
+      return '';
+    };
+    expect(await cache.resolve('old', async () => 0)).toBe(1);
+    expect(await cache.resolve('t', async () => 'destello')).toBe('destello');
+    expect(await cache.resolve('n', none)).toBe('');
+    expect(await cache.resolve('n', none)).toBe('');
+    expect(calls).toBe(1);
+    expect(stored).toEqual([
+      ['old', 1],
+      ['t', 'destello'],
+      ['n', ''],
+    ]);
+    expect(await cache.size()).toBe(3);
   });
 
   it('ignores a stored value it does not understand', async () => {

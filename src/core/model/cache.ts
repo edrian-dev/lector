@@ -5,14 +5,27 @@ import type { ChooserInput } from './chooser';
 export const CACHE_KEY = 'lector:cache-modelo';
 export const CACHE_LIMIT = 2000;
 
-/** Hash and chosen position, -1 for none. A list, oldest first: the storage keeps no key order. */
-export type CacheEntry = [string, number];
+/**
+ * A chosen position (-1 for none), or a translation the model wrote ('' for
+ * none). The two never share a key.
+ */
+export type CacheValue = number | string;
 
-export async function cacheKey({ palabra, oracion, candidatos }: Pick<ChooserInput, 'palabra' | 'oracion' | 'candidatos'>) {
-  const bytes = new TextEncoder().encode(JSON.stringify([palabra, oracion, candidatos]));
+/** Hash and answer. A list, oldest first: the storage keeps no key order. */
+export type CacheEntry = [string, CacheValue];
+
+async function hash(parts: unknown[]): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(parts));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
+
+export const cacheKey = ({ palabra, oracion, candidatos }: Pick<ChooserInput, 'palabra' | 'oracion' | 'candidatos'>) =>
+  hash([palabra, oracion, candidatos]);
+
+/** The tag comes first, and the third part is a text where a choice has a list. */
+export const translationKey = ({ palabra, oracion }: Pick<ChooserInput, 'palabra' | 'oracion'>) =>
+  hash(['traduccion', palabra, oracion]);
 
 export interface CacheBackend {
   read(): Promise<unknown>;
@@ -25,13 +38,13 @@ export interface ChoiceCache {
    * The stored answer, or else the computed one. `onPending` is called only when
    * there is something to wait for. A failed computation is not remembered.
    */
-  resolve(key: string, compute: () => Promise<number>, onPending?: () => void): Promise<number>;
+  resolve<T extends CacheValue>(key: string, compute: () => Promise<T>, onPending?: () => void): Promise<T>;
   size(): Promise<number>;
   clear(): Promise<void>;
 }
 
 export function createChoiceCache({ read, write, limit = CACHE_LIMIT }: CacheBackend): ChoiceCache {
-  const inFlight = new Map<string, Promise<number>>();
+  const inFlight = new Map<string, Promise<CacheValue>>();
   // Writes run one at a time, so that none is lost.
   let queue: Promise<unknown> = Promise.resolve();
   let cleared = 0;
@@ -47,7 +60,7 @@ export function createChoiceCache({ read, write, limit = CACHE_LIMIT }: CacheBac
     return done;
   }
 
-  async function miss(key: string, compute: () => Promise<number>): Promise<number> {
+  async function miss(key: string, compute: () => Promise<CacheValue>): Promise<CacheValue> {
     const generation = cleared;
     const value = await compute();
     // Emptied meanwhile: the answer is used, but not kept.
@@ -60,17 +73,18 @@ export function createChoiceCache({ read, write, limit = CACHE_LIMIT }: CacheBac
   }
 
   return {
-    async resolve(key, compute, onPending) {
+    async resolve<T extends CacheValue>(key: string, compute: () => Promise<T>, onPending?: () => void) {
       await queue;
+      // A key names one kind of question, so the answer is of the kind asked.
       const found = (await entries()).find(([other]) => other === key);
-      if (found) return found[1];
+      if (found) return found[1] as T;
       let pending = inFlight.get(key);
       if (!pending) {
         pending = miss(key, compute).finally(() => inFlight.delete(key));
         inFlight.set(key, pending);
       }
       onPending?.();
-      return pending;
+      return pending as Promise<T>;
     },
     size: async () => (await entries()).length,
     clear() {

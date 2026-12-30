@@ -61,7 +61,9 @@ describe('buildTranslationPrompt', () => {
   it('asks for short Spanish equivalents, and treats the sentence as data', () => {
     expect(prompt.system).toContain('Spanish');
     expect(prompt.system).toContain('one to three');
-    expect(prompt.system).toContain('at most eight Spanish words');
+    expect(prompt.system).toContain('exactly one description');
+    expect(prompt.system).toContain('at most eight words');
+    expect(prompt.system).toContain('no commas');
     expect(prompt.system).toContain('empty string');
     expect(prompt.system).toContain('quoted data');
     expect(prompt.system).toContain('never');

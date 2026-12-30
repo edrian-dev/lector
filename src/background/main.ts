@@ -1,10 +1,13 @@
-// Owns the glossary and the dictionary. Reads only files packaged with the
-// extension: nothing is ever sent anywhere.
+// Owns the glossary, the dictionary and the saved words. Reads only files
+// packaged with the extension: nothing is ever sent anywhere.
 import glossaryEntries from '../../data/glosario.json';
 import { createShardDictionary, type Attribution, type Shard } from '../core/dictionary';
 import { createGlossary } from '../core/glossary';
 import { resolve } from '../core/resolve';
+import { STORAGE_KEY } from '../core/store/types';
 import { isLookupRequest, type LookupResponse } from '../shared/messages';
+import { isStoreRequest } from '../shared/store-messages';
+import { createStoreService } from './store';
 
 const glossary = createGlossary(glossaryEntries);
 
@@ -40,14 +43,33 @@ const dictionary = createShardDictionary(loadShard, {
   split: async () => (await loadIndex()).split,
 });
 
+const store = createStoreService({
+  read: async () => (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY],
+  write: (value) => chrome.storage.local.set({ [STORAGE_KEY]: value }),
+  newId: () => crypto.randomUUID(),
+  now: () => new Date().toISOString(),
+});
+// Lets the tests seed many words without going through the interface.
+if (LECTOR_DEV) Object.assign(globalThis, { lectorStore: store });
+
 chrome.runtime.onMessage.addListener(
-  (message: unknown, sender, sendResponse: (response: LookupResponse) => void) => {
-    if (sender.id !== chrome.runtime.id || !isLookupRequest(message)) return false;
+  (message: unknown, sender, sendResponse: (response: unknown) => void) => {
+    if (sender.id !== chrome.runtime.id) return false;
+    if (isStoreRequest(message)) {
+      void store.handle(message).then(sendResponse);
+      return true;
+    }
+    if ((message as { type?: unknown } | null)?.type === 'options:open') {
+      void chrome.runtime.openOptionsPage();
+      return false;
+    }
+    if (!isLookupRequest(message)) return false;
+    const respond: (response: LookupResponse) => void = sendResponse;
     Promise.all([resolve(message, { glossary, dictionary }), loadAttribution()]).then(
-      ([result, atribuciones]) => sendResponse({ ok: true, result, atribuciones }),
+      ([result, atribuciones]) => respond({ ok: true, result, atribuciones }),
       (error: unknown) => {
         console.error('[lector]', error);
-        sendResponse({ ok: false, error: String(error) });
+        respond({ ok: false, error: String(error) });
       },
     );
     // The answer comes later.

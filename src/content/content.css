@@ -3,3 +3,10 @@
 ::highlight(lector-activa) {
   background-color: rgb(255 184 0 / 0.42);
 }
+
+/* Saved words: teal and underlined, apart from the lookup paint and from the
+   reader's own yellow highlights, on light and dark pages alike. */
+::highlight(lector-guardada) {
+  background-color: rgb(0 150 160 / 0.2);
+  text-decoration: underline 2px rgb(0 150 160);
+}

@@ -57,6 +57,7 @@ const common = {
   minify: !dev,
   legalComments: 'none',
   logLevel: 'warning',
+  define: { LECTOR_DEV: String(dev) },
 };
 
 await build({
@@ -64,6 +65,8 @@ await build({
   entryPoints: [path.join(root, 'src/content/main.ts')],
   outfile: path.join(outDir, 'content.js'),
   format: 'iife',
+  // It runs in every tab of the site: kept small in development builds too.
+  minify: true,
 });
 await build({
   ...common,
@@ -71,7 +74,15 @@ await build({
   outfile: path.join(outDir, 'background.js'),
   format: 'esm',
 });
-await copyFile(path.join(root, 'src/content/content.css'), path.join(outDir, 'content.css'));
+await build({
+  ...common,
+  entryPoints: [path.join(root, 'src/options/main.ts')],
+  outfile: path.join(outDir, 'options.js'),
+  format: 'iife',
+});
+for (const file of ['content/content.css', 'options/options.html', 'options/options.css']) {
+  await copyFile(path.join(root, 'src', file), path.join(outDir, path.basename(file)));
+}
 
 const dictDir = path.join(outDir, 'dict');
 await mkdir(dictDir, { recursive: true });

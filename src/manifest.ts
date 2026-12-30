@@ -11,7 +11,9 @@ export interface ExtensionManifest {
   name: string;
   version: string;
   description: string;
+  permissions: string[];
   background: { service_worker: string; type: 'module' };
+  options_ui: { page: string; open_in_tab: boolean };
   content_scripts: ContentScriptEntry[];
 }
 
@@ -35,8 +37,11 @@ export function createManifest({ dev }: ManifestOptions): ExtensionManifest {
     name: dev ? 'Lector (dev)' : 'Lector',
     version: '0.1.0',
     description: 'Look up English words while reading. Nothing leaves the page.',
-    // Owns the glossary and the dictionary, so no tab has to load them.
+    // Saved words live in chrome.storage.local. Nothing else is asked for.
+    permissions: ['storage'],
+    // Owns the glossary, the dictionary and the saved words.
     background: { service_worker: 'background.js', type: 'module' },
+    options_ui: { page: 'options.html', open_in_tab: true },
     content_scripts: [
       {
         matches: dev ? [READER_MATCH, LOCAL_FIXTURE_MATCH] : [READER_MATCH],

@@ -1,12 +1,11 @@
-// The tooltip, in its own shadow host on <body>. Nothing inside the book is
+// The tooltip, in the extension's shadow host. Nothing inside the book is
 // touched, and the word's Range is held only while the tooltip is open.
 import { placeTooltip } from '../core/placement';
-import { themeOfBackground, type Theme } from '../core/theme';
 import type { LookupResponse } from '../shared/messages';
+import { ensureShadow, readerTheme } from './host';
 import { el, resultContent, sentenceParagraph } from './render';
-import { STYLES } from './styles';
+import { createSavePanel, type SavePort } from './saved';
 
-const HOST_ID = 'lector-root';
 const HIGHLIGHT_NAME = 'lector-activa';
 const GAP = 8;
 
@@ -20,46 +19,15 @@ export interface TooltipTarget {
 export interface Tooltip {
   show(response: LookupResponse): void;
   fail(message: string): void;
+  /** The saved words changed. */
+  refresh(): void;
 }
 
-let shadow: ShadowRoot | undefined;
 let closeCurrent: (() => void) | undefined;
 
-function ensureShadow(): ShadowRoot {
-  if (shadow?.host.isConnected) return shadow;
-  document.getElementById(HOST_ID)?.remove();
-  const host = el('div', { id: HOST_ID });
-  host.style.cssText = [
-    'all: initial',
-    'position: fixed',
-    'top: 0',
-    'left: 0',
-    'width: 0',
-    'height: 0',
-    'z-index: 2147483647',
-  ]
-    .map((rule) => `${rule} !important`)
-    .join(';');
-  shadow = host.attachShadow({ mode: 'open' });
-  shadow.append(el('style', {}, STYLES));
-  // Keys typed inside the tooltip are not meant for the reader's shortcuts.
-  host.addEventListener('keydown', (event) => event.stopPropagation());
-  document.body.append(host);
-  return shadow;
-}
+export const isTooltipOpen = (): boolean => closeCurrent !== undefined;
 
-/** Light or dark, judged from what is actually behind the book text. */
-function readerTheme(bookContent: Element): Theme {
-  let element: Element | null = bookContent.firstElementChild ?? bookContent;
-  while (element) {
-    const theme = themeOfBackground(getComputedStyle(element).backgroundColor);
-    if (theme) return theme;
-    element = element.parentElement;
-  }
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-export function openTooltip(target: TooltipTarget, bookContent: Element): Tooltip {
+export function openTooltip(target: TooltipTarget, bookContent: Element, port: SavePort): Tooltip {
   closeCurrent?.();
 
   const { palabra, oracion, offsetInSentence, range } = target;
@@ -71,12 +39,14 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
   const closeButton = el('button', { type: 'button', class: 'close', 'aria-label': 'Cerrar' }, '×');
   const status = el('p', { class: 'status', role: 'status' }, 'Buscando…');
   const results = el('div', { class: 'results' });
-  const body = el(
-    'div',
-    { class: 'body' },
+  const body = el('div', { class: 'body' });
+  const panel = createSavePanel(port, { palabra, results, body, changed: () => position() });
+  body.append(
     sentenceParagraph(oracion, palabra, offsetInSentence),
+    panel.list,
     status,
     results,
+    panel.form,
   );
   const dialog = el(
     'div',
@@ -90,6 +60,7 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
     },
     el('header', {}, el('h2', { lang: 'en' }, palabra), closeButton),
     body,
+    panel.bar,
   );
 
   function close(): void {
@@ -103,7 +74,8 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
   }
 
   function position(): void {
-    if (!anchor) return;
+    // Also called while the panel is being built, before the dialog exists.
+    if (!anchor || !dialog.isConnected) return;
     const rects = [...anchor.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
     const viewport = {
       width: document.documentElement.clientWidth,
@@ -138,7 +110,10 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
   ensureShadow().append(dialog);
   closeCurrent = close;
   observer.observe(bookContent, { childList: true });
-  CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(range));
+  const active = new Highlight(range);
+  // Above the mark of an already saved word.
+  active.priority = 1;
+  CSS.highlights.set(HIGHLIGHT_NAME, active);
 
   const options = { capture: true, signal: listeners.signal };
   closeButton.addEventListener('click', close);
@@ -147,7 +122,8 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape') close();
+      // The first Esc leaves an open form, the next one the tooltip.
+      if (event.key === 'Escape' && !panel.cancel()) close();
     },
     options,
   );
@@ -177,6 +153,7 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
     status.textContent = message;
     results.replaceChildren(...content);
     dialog.dataset['estado'] = state;
+    panel.ready();
     position();
   };
 
@@ -187,6 +164,9 @@ export function openTooltip(target: TooltipTarget, bookContent: Element): Toolti
     },
     fail(message) {
       settle('error', message, []);
+    },
+    refresh() {
+      if (anchor && dialog.dataset['estado'] !== 'cargando') panel.refresh();
     },
   };
 }

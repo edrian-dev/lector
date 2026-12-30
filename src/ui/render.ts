@@ -42,6 +42,8 @@ function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
       'aria-checked': 'false',
       tabindex: position === 0 ? '0' : '-1',
     });
+    // What saving this sense proposes as the meaning.
+    radio.dataset['significado'] = text;
     if (prefix) radio.append(el('span', { class: 'category' }, `${prefix} · `));
     radio.append(text);
     if (gloss) radio.append(' ', el('span', { class: 'gloss', lang: 'en' }, gloss));
@@ -72,10 +74,12 @@ function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
 function glossarySection(section: GlossarySection): HTMLElement {
   const element = el(
     'section',
-    { 'data-origen': section.origen },
+    { 'data-origen': section.origen, 'data-termino': section.termino },
     el('p', { class: 'origin' }, 'Glosario'),
     el('h3', { lang: 'en' }, section.termino),
-    el('p', {}, section.explicacion),
+    radioGroup(`Explicación de ${section.termino}`, [
+      { text: section.explicacion, prefix: '', gloss: undefined },
+    ]),
     el('p', { class: 'note' }, 'Ejemplo: ', el('span', { lang: 'en' }, section.ejemplo)),
   );
   if (!section.revisado) element.append(el('span', { class: 'badge' }, 'Pendiente de revisión'));
@@ -112,7 +116,7 @@ function dictionarySection(
 ): HTMLElement {
   const element = el(
     'section',
-    { 'data-origen': section.origen },
+    { 'data-origen': section.origen, 'data-termino': section.termino, 'data-forma': section.formaBase ?? '' },
     el('p', { class: 'origin' }, section.origen === 'expresion' ? 'Expresión' : 'Diccionario'),
     el('h3', { lang: 'en' }, section.termino),
   );

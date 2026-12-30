@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lector: mis palabras</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Mis palabras</h1>
+      <p class="muted">Se guardan solo en este navegador. Haz copias con «Exportar JSON».</p>
+
+      <div class="toolbar">
+        <label><input type="checkbox" id="visible" /> Mostrar marcas en el libro</label>
+        <button type="button" id="export">Exportar JSON</button>
+        <label class="file">Importar JSON <input type="file" id="import" accept="application/json,.json" /></label>
+        <button type="button" id="clear" class="danger">Borrar todo</button>
+      </div>
+
+      <p id="status" role="status"></p>
+      <section id="confirm" aria-labelledby="confirm-title" hidden>
+        <h2 id="confirm-title"></h2>
+        <div id="confirm-body"></div>
+        <div class="row">
+          <button type="button" id="confirm-yes" class="danger"></button>
+          <button type="button" id="confirm-no">Cancelar</button>
+        </div>
+      </section>
+
+      <div id="list"></div>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

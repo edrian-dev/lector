@@ -12,11 +12,15 @@ describe('createManifest', () => {
       expect(manifest.manifest_version).toBe(3);
     });
 
-    it('requests no permissions at all', () => {
-      expect(manifest).not.toHaveProperty('permissions');
+    it('requests storage and nothing else', () => {
+      expect(manifest.permissions).toEqual(['storage']);
       expect(manifest).not.toHaveProperty('host_permissions');
       expect(manifest).not.toHaveProperty('optional_permissions');
       expect(manifest).not.toHaveProperty('optional_host_permissions');
+    });
+
+    it('opens the options page in a tab', () => {
+      expect(manifest.options_ui).toEqual({ page: 'options.html', open_in_tab: true });
     });
 
     it('declares a single content script limited to the reader origin', () => {
@@ -52,8 +56,8 @@ describe('createManifest', () => {
       expect(manifest.content_scripts[0]?.matches).toEqual([PROD_MATCH, DEV_MATCH]);
     });
 
-    it('still requests no permissions', () => {
-      expect(manifest).not.toHaveProperty('permissions');
+    it('requests the same single permission', () => {
+      expect(manifest.permissions).toEqual(['storage']);
       expect(manifest).not.toHaveProperty('host_permissions');
     });
 

@@ -1,0 +1,84 @@
+body {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #1c1c1c;
+  background: #fff;
+}
+
+#fixture-controls {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 24px;
+  font: 14px/1.4 system-ui, sans-serif;
+  background: #f3f4f6;
+  border-bottom: 1px solid #d5d8dd;
+}
+
+#fixture-controls button {
+  font: inherit;
+  padding: 4px 10px;
+}
+
+.fixture-progress {
+  display: flex;
+  gap: 24px;
+  padding: 8px 24px;
+  font: 13px/1.4 system-ui, sans-serif;
+  color: #5b6470;
+}
+
+.fixture-progress p {
+  margin: 0;
+}
+
+#book-content {
+  /* Generous empty space on every side, to exercise clicks on nothing. */
+  padding: 80px 120px 240px;
+}
+
+.orm-ChapterReader-readerContainer {
+  max-width: 640px;
+  margin: 0 auto;
+  font-size: 19px;
+  line-height: 1.7;
+}
+
+.orm-ChapterReader-readerContainer p {
+  margin: 0 0 1.6em;
+}
+
+.orm-ChapterReader-readerContainer h1,
+.orm-ChapterReader-readerContainer h2 {
+  margin: 2em 0 1em;
+  line-height: 1.25;
+}
+
+.orm-ChapterReader-readerContainer .figure {
+  margin: 48px 0;
+  text-align: center;
+}
+
+.orm-ChapterReader-readerContainer .inlineimage img {
+  vertical-align: middle;
+}
+
+.orm-ChapterReader-readerContainer table {
+  margin: 0 0 2em;
+  border-collapse: collapse;
+}
+
+.orm-ChapterReader-readerContainer th,
+.orm-ChapterReader-readerContainer td {
+  padding: 6px 14px;
+  border: 1px solid #c9ced6;
+  text-align: left;
+}
+
+/* Imitates the site's own highlight colour. */
+.orm-annotation-highlight-yellow {
+  background-color: #fff3a3;
+}

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reader fixture</title>
+    <link rel="stylesheet" href="/reader.css" />
+  </head>
+  <body>
+    <!--
+      Local stand-in for the reader page. All prose is invented. The element
+      chain down to the chapter section mirrors the real structure; the app
+      shell around it is reduced to the minimum.
+    -->
+    <main id="main">
+      <div id="content-panel">
+        <article>
+          <div id="fixture-controls">
+            <strong>Fixture</strong>
+            <button type="button" id="next-chapter">Next chapter</button>
+            <button type="button" id="simulate-native-highlight">Simulate native highlight</button>
+            <span id="fixture-status" role="status"></span>
+          </div>
+
+          <!-- Interface paragraphs that are NOT book text. -->
+          <div class="fixture-progress">
+            <p id="ui-progress">12% of the book complete</p>
+            <p id="ui-time">About 9 minutes left in the chapter</p>
+            <p id="ui-quiz">Quiz not started</p>
+          </div>
+
+          <section data-testid="contentViewer">
+            <div data-testid="enhancedAnnotatable">
+              <div id="book-content"></div>
+            </div>
+          </section>
+        </article>
+      </div>
+    </main>
+
+    <template id="chapter-1">
+      <div class="orm-ChapterReader-readerContainer orm-ChapterReader-white">
+        <section data-type="chapter">
+          <h1>Chapter 1. The Ledger of Tides</h1>
+
+          <p>Every harbour town keeps a ledger of its tides, and the keeper of that ledger is rarely thanked. People notice the water only when it arrives early or leaves late.</p>
+
+          <p>A careful keeper writes <em>slowly</em> and checks each figure <strong>twice</strong>, because a single wrong line can send a <em>whole fleet</em> onto the sandbar before dawn.</p>
+
+          <p>The arch<em>itect</em> decides where the sea wall ends, but the keeper decides when the gates may open. Neither of them works <strong>alone</strong>.</p>
+
+          <p>Most keepers don't trust a new instrument at first. Each choice is a trade-off between speed and certainty, and they simply don’t accept a reading that nobody has checked by hand.</p>
+
+          <h2>Reading the Columns</h2>
+
+          <p>The ledger has four columns. A full description lives in <a href="#appendix-columns">the appendix on column layouts</a>, which most apprentices skip and later regret.</p>
+
+          <ul>
+            <li>The first column records the hour of high water.</li>
+            <li>The second column records <em>wind</em> and its direction.</li>
+            <li>The third column is left blank on calm days.</li>
+          </ul>
+
+          <div class="figure">
+            <img src="/img/figure.svg" alt="fig01" width="480" height="220" />
+          </div>
+
+          <p>A mark like <span class="inlineimage"><img src="/img/icon.svg" alt="ok" width="20" height="20" /></span> beside an entry means the reading was confirmed by a second observer.</p>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Season</th>
+                <th>Typical range</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Spring</td>
+                <td>Wide and restless</td>
+              </tr>
+              <tr>
+                <td>Autumn</td>
+                <td>Narrow but sudden</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p>By the end of the first year an apprentice can read the columns faster than the keeper can write them.</p>
+        </section>
+      </div>
+    </template>
+
+    <template id="chapter-2">
+      <div class="orm-ChapterReader-readerContainer orm-ChapterReader-white">
+        <section data-type="chapter">
+          <h1>Chapter 2. Lanterns on the Breakwater</h1>
+
+          <p>Lanterns along a breakwater serve one purpose, and it is not to light the path. They tell an incoming pilot how far the stone reaches beneath the surface.</p>
+
+          <p>A lamplighter who <em>hurries</em> will miss a wick, and a pilot who can't count nine lights assumes that the <strong>ninth</strong> one marks open water.</p>
+
+          <h2>Keeping the Flame</h2>
+
+          <p>Oil is a long-term cost, so the harbour board treats every extra lantern as a trade-off. The lamplighters don't argue; they keep a spare flask in <a href="#store">the store beside the gate</a>.</p>
+
+          <ul>
+            <li>Trim each wick before the evening bell.</li>
+            <li>Carry the spare flask on the <em>seaward</em> side.</li>
+          </ul>
+
+          <div class="figure">
+            <img src="/img/figure.svg" alt="fig02" width="480" height="220" />
+          </div>
+
+          <p>When fog settles, the lamplighter rings a hand bell instead, three slow strokes for each lantern that has gone dark.</p>
+        </section>
+      </div>
+    </template>
+
+    <template id="chapter-3">
+      <div class="orm-ChapterReader-readerContainer orm-ChapterReader-white">
+        <section data-type="chapter">
+          <h1>Chapter 3. What Pilots Remember</h1>
+
+          <p>Pilots remember channels by sound as much as by sight. A shallow bar hums under a hull long before anyone on deck can see the colour of the water change.</p>
+
+          <p>An old pilot's advice is short: steer for <strong>the</strong> second lantern, and don’t believe a chart that is <em>older</em> than its owner.</p>
+
+          <table>
+            <tbody>
+              <tr>
+                <td>Hum</td>
+                <td>Shallow sand</td>
+              </tr>
+              <tr>
+                <td>Knock</td>
+                <td>Loose stone</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p>Nobody writes these lessons down, which is why each generation of pilots has to learn the bar again.</p>
+        </section>
+      </div>
+    </template>
+
+    <script src="/reader.js"></script>
+  </body>
+</html>

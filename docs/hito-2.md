@@ -2,7 +2,7 @@
 
 ## Qué hace
 
-Option/Alt + clic en una palabra del libro abre un tooltip con la oración, el glosario, las expresiones reconocidas y la palabra del diccionario. Sustituye a la salida por consola del hito 1. El diccionario actual es **de prueba** (ver más abajo).
+Option/Alt + clic en una palabra del libro abre un tooltip con la oración, el glosario, las expresiones reconocidas y la palabra del diccionario. Sustituye a la salida por consola del hito 1. La fuente del diccionario se describe al final.
 
 | Archivo | Responsabilidad |
 |---|---|
@@ -22,9 +22,9 @@ Option/Alt + clic en una palabra del libro abre un tooltip con la oración, el g
 | Decisión | Motivo |
 |---|---|
 | Service worker con el glosario y el diccionario | Ninguna pestaña carga el diccionario; el content script solo pregunta |
-| Diccionario en `dict/<dos letras>.json` según la primera palabra del lema | Se lee solo lo necesario. Caché LRU de 32 fragmentos. Un fragmento inexistente significa «sin entradas» |
+| Diccionario en `dict/s_<prefijo>.json` según la primera palabra del lema | Se lee solo lo necesario. Caché LRU de 32 fragmentos. Un fragmento inexistente significa «sin entradas» |
 | Glosario incluido en `background.js` | Es pequeño y el build lo valida |
-| Mensaje `{ type: 'lookup', palabra, oracion, offsetInSentence }` → `{ ok, result, atribucion }` o `{ ok: false, error }` | El desplazamiento identifica qué aparición se pulsó |
+| Mensaje `{ type: 'lookup', palabra, oracion, offsetInSentence }` → `{ ok, result, atribuciones }` o `{ ok: false, error }` | El desplazamiento identifica qué aparición se pulsó |
 | Sin permisos nuevos | `background.service_worker` y la mensajería no los requieren; el worker solo lee archivos propios con `chrome.runtime.getURL`, sin `web_accessible_resources` |
 | `content.css` declarado en el manifiesto | Es el único estilo que entra en la página |
 | Mapas de fuente externos en desarrollo | El mapa incrustado falseaba el tamaño de `content.js` |
@@ -33,7 +33,7 @@ Option/Alt + clic en una palabra del libro abre un tooltip con la oración, el g
 
 1. Glosario (expresiones y formas base de la palabra).
 2. Expresiones del diccionario (máximo 3, de la más larga a la más corta).
-3. La palabra: se prueba tal cual y luego sus formas base; **gana la primera que tenga entrada**.
+3. La palabra: se prueba tal cual, luego el lema que declara el diccionario y después sus formas base; **gana la primera que tenga entrada**.
 
 Solo coincidencias exactas. Sin resultados, el tooltip lo dice.
 
@@ -50,9 +50,9 @@ Límites:
 ### Expresiones
 
 - Secuencias de 2 a 5 palabras que incluyan la pulsada, sin cruzar puntuación, probando cada palabra en sus formas base.
-- Verbos separables: partícula de una lista fija con hasta 3 palabras en medio (`set the system up`). Se activa pulsando el verbo o la partícula.
+- Verbos separables: partícula adverbial de una lista fija con hasta 3 palabras en medio (`set the system up`), solo si la entrada es un verbo. Se activa pulsando el verbo o la partícula.
 
-Límites: sin análisis gramatical, con un diccionario grande pueden aparecer falsos positivos, sobre todo con `to`, `for`, `with`, `in` y `on`. No se reconocen huecos de más de 3 palabras.
+Límites: sin análisis gramatical, todavía pueden aparecer falsos positivos (ver «Verbos separables» al final). No se reconocen huecos de más de 3 palabras.
 
 ### Posición
 
@@ -97,11 +97,58 @@ Límite de la comprobación de red: las pruebas registran las solicitudes de las
 ## Pendientes
 
 - **Nada de este hito está verificado en learning.oreilly.com**: tooltip, tema, posición, convivencia con el menú nativo y con otras extensiones.
-- Revisar las 30 entradas de `data/glosario.json` (`revisado: false`).
-- Elegir la fuente del diccionario y escribir su conversor.
+- Revisar las 36 entradas de `data/glosario.json` (`revisado: false`).
+- Las palabras muy comunes (`set`, `run`) muestran decenas de acepciones; falta decidir si plegarlas.
 - Guardar la acepción elegida (hito 3).
 - Probado solo con el Chromium de Playwright.
 
-## Fuente del diccionario (pendiente de elección)
+## Fuente del diccionario
 
-Pendiente. Mientras tanto se usa `data/dictionary-dev.json`, escrito a mano para las pruebas. El conversor de la fuente elegida debe producir un archivo con la misma forma e indicarse en `DICTIONARY_INPUT` de `scripts/build.mjs` (o con `--dictionary=<ruta>`). El build genera además `dict/ATTRIBUTION.json`, que el tooltip muestra.
+**Decisión** (del autor): WikDict inglés→español como base y el Wikcionario en español (solo entradas inglesas, vía kaikki.org) como complemento. En el tooltip van primero las definiciones del Wikcionario y debajo los equivalentes de WikDict con su glosa inglesa; cada bloque nombra su fuente.
+
+**Motivo**: en [la comparación](comparacion-diccionarios.md) la combinación cubrió 48 de 50 términos. El Wikcionario redacta mejor y WikDict cubre mucho más.
+
+### Cifras medidas (datos descargados el 29-12-2026)
+
+| Dato | Valor |
+|---|---|
+| Lemas | 82.197 (22.612 de varias palabras) |
+| Con WikDict / con Wikcionario | 78.094 / 15.946 |
+| Formas flexionadas que apuntan a su lema | 2.515 |
+| `data/generated/dictionary.json` | 17,6 MB |
+| `dist/dict/` (fragmentos) | 545 archivos, 17,6 MB; el mayor, 383 kB (`s_re.json`) |
+| Cobertura de los 50 términos (glosario + diccionario) | 49; falta `rely on` (sí aparece `rely`) |
+
+Ocupa casi el doble de los 9 MB estimados en la comparación: el formato guarda la fuente, la categoría y la glosa de cada acepción con nombres de campo completos.
+
+### Conversión
+
+- Solo entran entradas con texto en español. Se descartan las filas de WikDict sin entrada léxica.
+- La clave es la palabra en minúsculas; se conserva la grafía original para mostrarla (`lema`).
+- Entradas de WikDict ordenadas por la importancia que declara la fuente; acepciones y equivalentes, en el orden original y sin repetidos.
+- Las acepciones que solo dicen «pasado de…», «plural de…» no se muestran: alimentan `formaDe`. La búsqueda prueba la palabra pulsada, después ese lema declarado y por último las reglas.
+- Textos recortados a 300 caracteres (definiciones y equivalentes) y 160 (glosa inglesa).
+- La salida es determinista: dos ejecuciones con los mismos archivos dan el mismo resultado.
+
+### Fragmentos
+
+`dict/s_<prefijo>.json`, con dos letras de la primera palabra. Un prefijo cuyo fragmento pasaría de 400 kB toma una letra más; la lista va en `dict/INDEX.json`. El prefijo `s_` evita nombres reservados en Windows (`con.json`). El worker lee el índice una vez y solo los fragmentos que necesita cada consulta.
+
+### Verbos separables
+
+Con el diccionario grande, el hueco solo se admite si la entrada es un verbo y la partícula es `up, out, off, down, over, away, back, apart, along, around, through`. Las expresiones contiguas no cambian. Sobre 16 oraciones inventadas sin verbo separado, los falsos positivos bajaron de 3 (`make for`, `put on`, `ask for`) a 0; se siguieron reconociendo los 10 casos correctos. Sigue habiendo falsos positivos posibles: en «Hand the signed forms over» también aparece `sign over`. El glosario no exige categoría.
+
+### Acepciones malas conocidas
+
+Las fuentes traen para texto técnico `rollback` («abstinencia»), `stateless` («apátrida») y `upfront` («evidentemente»). No se filtran: el glosario las cubre y aparece primero, igual que `middleware`, `workaround`, `out of the box`, `overhead` y `bottleneck`.
+
+### Actualizar los datos
+
+```sh
+pnpm dict:fetch --force   # descarga de nuevo y reescribe data/sources/SOURCES.json
+pnpm dict:build
+pnpm test                 # incluye las comprobaciones con el diccionario real
+pnpm build
+```
+
+Las direcciones son fijas, pero los editores sustituyen los archivos: `SOURCES.json` guarda fecha, tamaño y SHA-256 de lo usado. La licencia y la atribución de los datos están en [`data/LICENSE-DATOS.md`](../data/LICENSE-DATOS.md), que también se copia a `dist/dict/`.

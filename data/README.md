@@ -22,4 +22,18 @@ Glosario técnico propio. Es una lista; cada entrada tiene exactamente estos cam
 
 ## `dictionary-dev.json`
 
-Diccionario de prueba, escrito a mano, mientras no se elija la fuente real. Formato: `atribucion` (`nombre`, `licencia`, `url`, `texto`) y `palabras` (lema en minúsculas → lista de `{ "categoria"?, "acepciones" }`).
+Diccionario de prueba, escrito a mano; lo usan `build:dev` y las pruebas. Tiene el mismo formato que `generated/dictionary.json`:
+
+```json
+{
+  "fuentes": [{ "id": "dev", "nombre": "...", "licencia": "...", "licenciaUrl": "", "url": "", "texto": "..." }],
+  "palabras": {
+    "decide": { "entradas": [{ "fuente": "dev", "categoria": "verbo", "acepciones": [{ "texto": "decidir", "glosa": "opcional" }] }] },
+    "decides": { "formaDe": ["decide"] }
+  }
+}
+```
+
+## `sources/` y `generated/`
+
+Archivos descargados y convertidos (`pnpm dict:fetch`, `pnpm dict:build`). No se versionan. Licencia de los datos: [`LICENSE-DATOS.md`](LICENSE-DATOS.md).

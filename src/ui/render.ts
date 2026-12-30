@@ -50,6 +50,22 @@ export function markSuggestion(container: ParentNode, address: SenseAddress): st
   return sense.dataset['significado'] ?? '';
 }
 
+/**
+ * What the model wrote for a word found nowhere, labelled as such. It has no
+ * `data-termino`, so saving it records a meaning of the user's own ('manual'),
+ * never one from a dictionary.
+ */
+export function translationSection(traduccion: string): HTMLElement {
+  const heading = 'Traducción del modelo';
+  return el(
+    'section',
+    { 'data-origen': 'modelo' },
+    el('p', { class: 'origin' }, heading),
+    radioGroup(heading, [{ text: traduccion, prefix: '', gloss: undefined }]),
+    el('p', { class: 'note' }, 'Generada por el modelo, no viene del diccionario.'),
+  );
+}
+
 function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
   const radios = senses.map(({ text, prefix, gloss, address }, position) => {
     const radio = el('button', {

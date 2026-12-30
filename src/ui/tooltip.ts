@@ -8,7 +8,7 @@ import type { GlossarySection } from '../core/resolve';
 import type { TermInput } from '../core/store/reducers';
 import { send } from '../shared/store-messages';
 import { ensureShadow, readerTheme } from './host';
-import { el, markSuggestion, type EditTerm } from './render';
+import { el, markSuggestion, translationSection, type EditTerm } from './render';
 import { createSavePanel, type SavePort } from './saved';
 import { termForm } from './term';
 
@@ -34,8 +34,8 @@ export interface TooltipOptions {
   /** Asks for the answer about `term` and builds it. Rejects with a message. */
   load: ((term: string, edit: EditTerm) => Promise<HTMLElement[]>) | null;
   /**
-   * Asks which of the senses just shown fits. `onPending` says there is a wait.
-   * Never rejects.
+   * Asks which of the senses just shown fits or, when there are none, for a
+   * translation. `onPending` says there is a wait. Never rejects.
    */
   suggest?: (onPending: () => void) => Promise<SenseAnswer>;
 }
@@ -218,6 +218,11 @@ export function openTooltip(options: TooltipOptions): Tooltip {
       // Heard by a screen reader; on screen the label on the sense says it.
       if (text !== null) model.append(el('span', { class: 'offscreen' }, `Sugerida por el modelo: ${text}`));
     }
+    if (answer.estado === 'traducida' && answer.traduccion) {
+      // Below the local "no result" message, which stays.
+      results.append(translationSection(answer.traduccion));
+      model.append(el('span', { class: 'offscreen' }, `Traducción del modelo: ${answer.traduccion}`));
+    }
     dialog.dataset['modelo'] = answer.estado;
     if (answer.motivo) dialog.dataset['motivo'] = answer.motivo;
     else delete dialog.dataset['motivo'];
@@ -226,14 +231,14 @@ export function openTooltip(options: TooltipOptions): Tooltip {
   }
 
   /**
-   * Brings the suggested sense into the visible part of the tooltip. Only the
+   * Brings what the model added into the visible part of the tooltip. Only the
    * tooltip's own area moves, and not when the reader has already scrolled it.
    */
   function reveal(): void {
-    const sense = results.querySelector<HTMLElement>('.sense.suggested');
-    if (!sense || body.scrollTop !== 0) return;
+    const added = results.querySelector<HTMLElement>('.sense.suggested, [data-origen="modelo"]');
+    if (!added || body.scrollTop !== 0) return;
     const area = body.getBoundingClientRect();
-    const item = sense.getBoundingClientRect();
+    const item = added.getBoundingClientRect();
     const top = item.top - area.top + body.scrollTop;
     const to = revealScroll(
       { scrollTop: body.scrollTop, height: body.clientHeight },

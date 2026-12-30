@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Attribution } from '../../src/core/dictionary';
 import type { Resolution } from '../../src/core/resolve';
-import { markSuggestion, resultContent } from '../../src/ui/render';
+import { markSuggestion, resultContent, translationSection } from '../../src/ui/render';
+import { createSavePanel, type Choice } from '../../src/ui/saved';
 
 const source = (id: Attribution['id'], nombre: string): Attribution => ({
   id,
@@ -101,5 +102,42 @@ describe('resultContent', () => {
     });
     expect(element.querySelector('details')).toBeNull();
     expect(element.querySelector('footer')!.textContent).toBe('Glosario: redacción propia de Lector.');
+  });
+});
+
+describe('translationSection', () => {
+  const written = 'destello <b>breve</b> & tenue';
+
+  it('shows what the model wrote as text, saying where it comes from', () => {
+    const section = translationSection(written);
+    expect(section.dataset['origen']).toBe('modelo');
+    expect(section.querySelector('.origin')!.textContent).toBe('Traducción del modelo');
+    expect(section.querySelector('.note')!.textContent).toBe('Generada por el modelo, no viene del diccionario.');
+    expect(section.querySelector('.sense')!.textContent).toBe(written);
+    expect(section.querySelector('b')).toBeNull();
+  });
+
+  it('can be chosen as the meaning, saved as nothing from a dictionary', async () => {
+    const results = document.createElement('div');
+    results.append(translationSection(written));
+    const saved: Choice[] = [];
+    const panel = createSavePanel(
+      {
+        items: () => [],
+        save: async (choice) => void saved.push(choice),
+        edit: async () => {},
+        remove: async () => {},
+        openWords: () => {},
+        openSearch: () => {},
+      },
+      { term: () => 'zyglow', results, body: document.createElement('div'), changed: () => {} },
+    );
+    panel.ready();
+    results.querySelector<HTMLButtonElement>('.sense')!.click();
+    panel.bar.querySelector<HTMLButtonElement>('.action')!.click();
+    expect(panel.form.querySelector('textarea')!.value).toBe(written);
+    // Not requestSubmit(): jsdom ignores it on a form outside the document.
+    panel.form.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(saved).toEqual([{ termino: 'zyglow', formaBase: '', origen: 'manual', significado: written, nota: '' }]);
   });
 });

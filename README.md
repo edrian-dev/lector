@@ -74,7 +74,24 @@ En «Opciones» → «Atajos», pulsa «Grabar» y la combinación nueva. Exige 
 - **Guardar:** «Guardar palabra» en el tooltip. El significado se rellena con la acepción elegida y se puede editar, con una nota opcional.
 - **Marcas:** el lugar guardado queda subrayado. Pasa el puntero para ver el significado; Option/Alt + clic para editar o borrar.
 - **Ocultar o mostrar:** `Alt/Option + Shift + M` (configurable).
-- **Mis palabras:** enlace del tooltip o «Opciones» de la extensión. Lista por capítulo, exportar e importar en JSON (importar reemplaza todo) y borrar todo.
+- **Mis palabras:** enlace del tooltip o de «Opciones». Lista, repaso y estadísticas.
+- **Copias:** en «Opciones», exportar e importar en JSON (importar reemplaza todo) y borrar todo.
+
+## Repaso
+
+En «Mis palabras»:
+
+- **Lista:** búsqueda por término, significado y nota; filtros por libro, capítulo y estado (pendientes hoy, aprendidas); orden por fecha o término; editar, borrar, copiar la nota y «Volver al capítulo».
+- **Repaso:** el término y su contexto corto; `Espacio` o `Intro` muestra el significado; `1` «No la sabía», `2` «La sabía». Respeta los filtros de libro y capítulo.
+- **Estadísticas:** guardadas, pendientes hoy, aprendidas y palabras por caja.
+
+Cinco cajas, con intervalos en días del calendario local:
+
+| Caja | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Días | 1 | 2 | 4 | 8 | 16 |
+
+Una palabra nueva se puede repasar el mismo día. Acertar la sube una caja; acertar en la 5 la marca como aprendida; fallar la devuelve a la 1.
 
 Se marca solo cuando el texto guardado aparece una única vez en el capítulo. Si no, «Mis palabras» lo señala como ambiguo o no localizado.
 
@@ -85,13 +102,17 @@ Se marca solo cuando el texto guardado aparece una única vez en el capítulo. S
 - Diccionario: `pnpm build` genera `dict/s_<prefijo>.json`, `dict/INDEX.json` y `dict/ATTRIBUTION.json` a partir de `data/generated/dictionary.json`. Para otro archivo con el mismo formato: `node scripts/build.mjs --dictionary=<ruta>`.
 - Los datos del diccionario son CC BY-SA 4.0 ([`data/LICENSE-DATOS.md`](data/LICENSE-DATOS.md)); el glosario es texto propio y no está bajo esa licencia. El tooltip muestra el crédito y el desplegable **Fuentes**.
 
-## Privacidad
+## Privacidad y datos
 
 Sin IA ni traductores y sin envío de datos: el diccionario va dentro de la extensión.
-El único permiso es `storage`, para las palabras guardadas, que se quedan en `chrome.storage.local`. De cada lugar se guarda el texto elegido y hasta 32 caracteres a cada lado, nunca párrafos.
-No modifica el contenido del libro.
+El único permiso es `storage`. No modifica el contenido del libro.
+
+- **Qué se guarda:** las palabras y frases con tu significado y nota; de cada lugar, la ruta del capítulo, el texto elegido y hasta 32 caracteres a cada lado (nunca párrafos); los títulos del capítulo y del libro; el progreso del repaso; tu glosario y los ajustes.
+- **Dónde:** en `chrome.storage.local` de este navegador. No se sincroniza.
+- **Borrado:** quitar la extensión borra todos los datos.
+- **Copias:** exporta de vez en cuando desde «Opciones». El archivo JSON contiene todo lo anterior sin cifrar.
 
 ## Documentación
 
 - [`docs/paso-0-hallazgos.md`](docs/paso-0-hallazgos.md): investigación del lector.
-- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md) y [`docs/hito-4.md`](docs/hito-4.md): decisiones, problemas y pendientes.
+- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md), [`docs/hito-4.md`](docs/hito-4.md) y [`docs/hito-5.md`](docs/hito-5.md): decisiones, problemas y pendientes.

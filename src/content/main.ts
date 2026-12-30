@@ -1,6 +1,8 @@
-// Option/Alt + click on a word of the book logs the word and its sentence.
-// Read-only: nothing is inserted or modified, and no node outlives an event.
+// Option/Alt + click on a word of the book opens a tooltip with its meaning.
+// The book is read-only, and no node outlives the open tooltip.
 import { lookupAt, type Lookup } from '../core/lookup';
+import type { LookupRequest, LookupResponse } from '../shared/messages';
+import { openTooltip } from '../ui/tooltip';
 import { caretAt } from './caret';
 
 const BOOK_CONTENT_ID = 'book-content';
@@ -45,6 +47,27 @@ document.addEventListener(
   { capture: true },
 );
 
+/** An extension that was reloaded or removed leaves its scripts orphaned. */
+async function ask(request: LookupRequest): Promise<LookupResponse> {
+  return chrome.runtime.sendMessage(request);
+}
+
+async function showMeaning(found: Lookup): Promise<void> {
+  const root = document.getElementById(BOOK_CONTENT_ID);
+  if (!root) return;
+  const { palabra, oracion, offsetInSentence } = found;
+  const tooltip = openTooltip(found, root);
+  try {
+    tooltip.show(await ask({ type: 'lookup', palabra, oracion, offsetInSentence }));
+  } catch {
+    tooltip.fail(
+      chrome.runtime?.id
+        ? 'No se pudo completar la consulta. Inténtalo de nuevo.'
+        : 'Recarga la página para seguir usando Lector.',
+    );
+  }
+}
+
 // Prevented on click so that Alt + click on a link does not download it.
 document.addEventListener(
   'click',
@@ -52,9 +75,7 @@ document.addEventListener(
     const found = lookupFromEvent(event);
     if (!found) return;
     event.preventDefault();
-    const { palabra, oracion } = found;
-    // The plain-text copy keeps the result readable where objects are collapsed.
-    console.log('[lector]', { palabra, oracion }, `palabra: ${palabra} | oracion: ${oracion}`);
+    void showMeaning(found);
   },
   { capture: true },
 );

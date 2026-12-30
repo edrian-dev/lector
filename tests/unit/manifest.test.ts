@@ -28,10 +28,18 @@ describe('createManifest', () => {
       expect(JSON.stringify(manifest)).not.toContain('localhost');
     });
 
-    it('injects only the bundle into the top frame at document idle', () => {
+    it('runs the dictionary in a module service worker', () => {
+      expect(manifest.background).toEqual({ service_worker: 'background.js', type: 'module' });
+    });
+
+    it('exposes no packaged file to web pages', () => {
+      expect(manifest).not.toHaveProperty('web_accessible_resources');
+    });
+
+    it('injects the bundle and the highlight style into the top frame at document idle', () => {
       const script = manifest.content_scripts[0];
       expect(script?.js).toEqual(['content.js']);
-      expect(script).not.toHaveProperty('css');
+      expect(script?.css).toEqual(['content.css']);
       expect(script?.run_at).toBe('document_idle');
       expect(script?.all_frames).toBe(false);
     });

@@ -1,0 +1,5 @@
+/* The only style injected into the page: paints the word being looked up. It
+   changes no layout and keeps the text colour, so it works on any theme. */
+::highlight(lector-activa) {
+  background-color: rgb(255 184 0 / 0.42);
+}

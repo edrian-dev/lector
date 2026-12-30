@@ -4,6 +4,8 @@
 // text in a span when the reader highlights a passage.
 (() => {
   const CHAPTER_COUNT = 3;
+  // Reached only through its own button, outside the "next" cycle.
+  const LONG_CHAPTER = 4;
   const CHAPTER_PATH = /^\/library\/view\/invented-book\/ch(\d{2})\.html$/;
 
   /**
@@ -24,7 +26,44 @@
   function chapterFromLocation() {
     const match = CHAPTER_PATH.exec(location.pathname);
     const chapter = match ? Number(match[1]) : 1;
-    return chapter >= 1 && chapter <= CHAPTER_COUNT ? chapter : 1;
+    return chapter >= 1 && chapter <= LONG_CHAPTER ? chapter : 1;
+  }
+
+  const SUBJECTS = ['The pilot', 'A lamplighter', 'The keeper', 'An apprentice', 'The warden', 'A boatman', 'The porter', 'A netmaker', 'The cooper', 'A surveyor', 'The cook', 'A diver'];
+  const VERBS = ['checks', 'repairs', 'counts', 'paints', 'weighs', 'stows', 'marks', 'sorts', 'carries', 'oils', 'measures', 'mends', 'records'];
+  const OBJECTS = ['the lantern', 'a coil of rope', 'the brass bell', 'a torn sail', 'the tide table', 'an empty cask', 'the signal flag', 'a bent hook', 'the harbour chart', 'a sack of chalk', 'the spare oar', 'a cracked lens', 'the winch', 'a bundle of nets'];
+  const PLACES = ['before dawn', 'after the storm', 'beside the gate', 'under the crane', 'at low water', 'near the slipway', 'in the loft', 'by the steps', 'on the mole', 'behind the store', 'past midnight'];
+  const SENTENCES = 3500;
+  const PER_PARAGRAPH = 5;
+
+  /**
+   * The same invented sentence for the same number, and no two alike.
+   * @param {number} n
+   */
+  const sentence = (n) =>
+    `${SUBJECTS[n % 12]} ${VERBS[Math.floor(n / 12) % 13]} ${OBJECTS[Math.floor(n / 156) % 14]} ${PLACES[n % 11]} on day ${n + 1}.`;
+
+  /** @returns {Node} */
+  function longChapter() {
+    const container = document.createElement('div');
+    container.className = 'orm-ChapterReader-readerContainer orm-ChapterReader-white';
+    const section = document.createElement('section');
+    section.dataset.type = 'chapter';
+    const title = document.createElement('h1');
+    title.textContent = 'Chapter 4. The Long Watch';
+    section.append(title);
+    for (let start = 0; start < SENTENCES; start += PER_PARAGRAPH) {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = Array.from({ length: PER_PARAGRAPH }, (_, i) => sentence(start + i)).join(' ');
+      section.append(paragraph);
+    }
+    const huge = document.createElement('p');
+    huge.id = 'very-long';
+    const filler = 'slow grey water and more slow grey water '.repeat(25);
+    huge.textContent = `${filler}around one solitary cormorant above ${filler}`.trim();
+    section.append(huge);
+    container.append(section);
+    return container;
   }
 
   /**
@@ -33,14 +72,22 @@
    * @param {number} chapter
    */
   function renderChapter(chapter) {
-    const template = mustGet(`chapter-${chapter}`);
-    if (!(template instanceof HTMLTemplateElement)) throw new Error('Chapter template expected');
-    bookContent.replaceChildren(template.content.cloneNode(true));
-    status.textContent = `Chapter ${chapter} of ${CHAPTER_COUNT}`;
+    if (chapter === LONG_CHAPTER) {
+      bookContent.replaceChildren(longChapter());
+    } else {
+      const template = mustGet(`chapter-${chapter}`);
+      if (!(template instanceof HTMLTemplateElement)) throw new Error('Chapter template expected');
+      bookContent.replaceChildren(template.content.cloneNode(true));
+    }
+    status.textContent = `Chapter ${chapter} of ${LONG_CHAPTER}`;
   }
 
   function nextChapter() {
-    const next = (chapterFromLocation() % CHAPTER_COUNT) + 1;
+    openChapter((chapterFromLocation() % CHAPTER_COUNT) + 1);
+  }
+
+  /** @param {number} next */
+  function openChapter(next) {
     const number = String(next).padStart(2, '0');
     history.pushState({ chapter: next }, '', `/library/view/invented-book/ch${number}.html`);
     renderChapter(next);
@@ -80,6 +127,24 @@
     }
   }
 
+  /** Undoes the simulated highlight, joining the text nodes again. */
+  function removeNativeHighlight() {
+    for (const span of bookContent.querySelectorAll('span.orm-annotation-highlight')) {
+      const parent = span.parentNode;
+      span.replaceWith(...span.childNodes);
+      parent?.normalize();
+    }
+  }
+
+  /** Imitates another extension rewriting a paragraph in place. */
+  function rewriteParagraph() {
+    const paragraph = document.getElementById('rewritable');
+    if (paragraph) paragraph.textContent = 'The semaphore mast gets new blinds every other July.';
+  }
+
+  mustGet('remove-native-highlight').addEventListener('click', removeNativeHighlight);
+  mustGet('rewrite-paragraph').addEventListener('click', rewriteParagraph);
+  mustGet('long-chapter').addEventListener('click', () => openChapter(LONG_CHAPTER));
   mustGet('toggle-theme').addEventListener('click', () => {
     document.body.classList.toggle('theme-dark');
   });

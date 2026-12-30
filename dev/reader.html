@@ -19,7 +19,12 @@
             <strong>Fixture</strong>
             <button type="button" id="next-chapter">Next chapter</button>
             <button type="button" id="simulate-native-highlight">Simulate native highlight</button>
+            <button type="button" id="remove-native-highlight">Remove native highlight</button>
+            <button type="button" id="rewrite-paragraph">Rewrite paragraph</button>
+            <button type="button" id="long-chapter">Long chapter</button>
             <button type="button" id="toggle-theme">Toggle dark theme</button>
+            <input id="fixture-input" aria-label="Fixture input" />
+            <div id="fixture-editable" contenteditable="true" aria-label="Fixture editable">note</div>
             <span id="fixture-status" role="status"></span>
           </div>
 
@@ -108,6 +113,15 @@
           <p class="fixture-narrow" id="wrapped">weather-beaten</p>
 
           <p>The last mooring of the season stays empty until the thaw, when the boats return one by one and the quay fills again with rope and salt and noise.</p>
+
+          <!-- One word repeated in different contexts. -->
+          <p id="ferry">A ferry waits at the north quay. Every ferry carries salt, but no ferry carries the post. When the last ferry leaves, the porter greets each ferry by name.</p>
+
+          <!-- Two identical paragraphs: nothing tells their words apart. -->
+          <p class="fixture-twin">The blue buoy marks the sunken end of the old jetty.</p>
+          <p class="fixture-twin">The blue buoy marks the sunken end of the old jetty.</p>
+
+          <p id="rewritable">The signal tower repaints its shutters every second summer.</p>
         </section>
       </div>
     </template>

@@ -6,7 +6,12 @@
   const CHAPTER_COUNT = 3;
   // Reached only through its own button, outside the "next" cycle.
   const LONG_CHAPTER = 4;
-  const CHAPTER_PATH = /^\/library\/view\/invented-book\/ch(\d{2})\.html$/;
+  // A book path may carry an id after its slug, like the real reader's.
+  const CHAPTER_PATH = /^(\/library\/view\/([a-z-]+)(?:\/\d+)?)\/ch(\d{2})\.html$/;
+  const BOOK_TITLES = /** @type {Record<string, string>} */ ({
+    'invented-book': 'The Harbour Handbook',
+    'second-book': 'Notes From the Quay',
+  });
 
   /**
    * @param {string} id
@@ -25,7 +30,7 @@
   /** @returns {number} */
   function chapterFromLocation() {
     const match = CHAPTER_PATH.exec(location.pathname);
-    const chapter = match ? Number(match[1]) : 1;
+    const chapter = match ? Number(match[3]) : 1;
     return chapter >= 1 && chapter <= LONG_CHAPTER ? chapter : 1;
   }
 
@@ -80,6 +85,10 @@
       bookContent.replaceChildren(template.content.cloneNode(true));
     }
     status.textContent = `Chapter ${chapter} of ${LONG_CHAPTER}`;
+    // "<chapter> | <book>", as a reader page is titled.
+    const slug = CHAPTER_PATH.exec(location.pathname)?.[2] ?? 'invented-book';
+    const heading = bookContent.querySelector('h1')?.textContent ?? `Chapter ${chapter}`;
+    document.title = `${heading} | ${BOOK_TITLES[slug] ?? slug}`;
   }
 
   function nextChapter() {
@@ -89,7 +98,8 @@
   /** @param {number} next */
   function openChapter(next) {
     const number = String(next).padStart(2, '0');
-    history.pushState({ chapter: next }, '', `/library/view/invented-book/ch${number}.html`);
+    const book = CHAPTER_PATH.exec(location.pathname)?.[1] ?? '/library/view/invented-book';
+    history.pushState({ chapter: next }, '', `${book}/ch${number}.html`);
     renderChapter(next);
     window.scrollTo(0, 0);
   }

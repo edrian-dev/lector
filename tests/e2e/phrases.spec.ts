@@ -131,6 +131,13 @@ async function savePhrase(meaning: string, note = ''): Promise<void> {
   await expect(dialog.locator('.saved-item').filter({ hasText: meaning })).toBeVisible();
 }
 
+async function openVocabulary(): Promise<Page> {
+  const words = await reader.browser.context.newPage();
+  words.on('pageerror', (error) => errors.push(error.message));
+  await words.goto(worker.url().replace(/background\.js$/, 'vocabulario.html'));
+  return words;
+}
+
 async function openOptions(): Promise<Page> {
   const options = await reader.browser.context.newPage();
   options.on('pageerror', (error) => errors.push(error.message));
@@ -356,7 +363,7 @@ test('lets the user add, change, hide and restore glossary terms', async () => {
   await options.getByRole('button', { name: 'Exportar JSON' }).click();
   const file = await (await download).path();
   const exported = JSON.parse(await readFile(file, 'utf8')) as StoredShape;
-  expect(exported.version).toBe(2);
+  expect(exported.version).toBe(3);
   expect(Object.keys(exported.glosarioUsuario).sort()).toEqual(['bounded context', 'throughput', 'zyglow']);
   const stored = (await storedData())!;
   await options.getByRole('button', { name: 'Borrar todo' }).click();
@@ -433,10 +440,10 @@ test('copies a note, and pastes nothing anywhere', async () => {
   await expect(item.locator('.copied')).toContainText('a mano');
   await expect(page.getByLabel('Fixture note')).toHaveValue('');
 
-  const options = await openOptions();
-  await options.locator('ul.words li').getByRole('button', { name: 'Copiar nota' }).click();
-  await expect(options.locator('ul.words .copied')).toHaveText('Nota copiada');
-  expect(await clipboard(options)).toBe(expected);
+  const words = await openVocabulary();
+  await words.locator('ul.words > li').getByRole('button', { name: 'Copiar nota' }).click();
+  await expect(words.locator('ul.words .copied')).toHaveText('Nota copiada');
+  expect(await clipboard(words)).toBe(expected);
 });
 
 test('searches for a word that is only in an image', async () => {
@@ -499,10 +506,11 @@ test('searches for a word that is only in an image', async () => {
     ),
   ).toBe(false);
 
-  const options = await openOptions();
-  const row = options.locator('ul.words li');
-  await expect(row.locator('.badge')).toHaveText('En una imagen');
-  await expect(options.locator('#list h2')).toHaveText('/reader.html');
+  const words = await openVocabulary();
+  const row = words.locator('ul.words > li');
+  await expect(row.locator('.where .badge')).toHaveText('En una imagen');
+  // The chapter is named by the title of the page.
+  await expect(row.locator('.where')).toContainText('Otros · Chapter 1. The Ledger of Tides');
 });
 
 test('lets the shortcuts be changed without reloading the reader', async () => {
@@ -582,7 +590,7 @@ test('upgrades a version 1 store and imports a version 1 file', async () => {
   await worker.evaluate((v1) => chrome.storage.local.set({ lector: v1 }), v1);
   await page.reload();
   await expect.poll(painted).toEqual(['keeper']);
-  await expect.poll(async () => (await storedData())!.version).toBe(2);
+  await expect.poll(async () => (await storedData())!.version).toBe(3);
   const upgraded = (await storedData())!;
   expect(upgraded.entradas).toEqual(v1.entradas);
   expect(upgraded.apariciones['a1']).toEqual({ ...v1.apariciones.a1, tipo: 'texto' });

@@ -86,6 +86,13 @@ async function saveWord(needle: string, meaning: string, scope?: string, delta =
   await page.keyboard.press('Escape');
 }
 
+async function openVocabulary(): Promise<Page> {
+  const words = await reader.browser.context.newPage();
+  words.on('pageerror', (error) => errors.push(error.message));
+  await words.goto(worker.url().replace(/background\.js$/, 'vocabulario.html'));
+  return words;
+}
+
 async function openOptions(): Promise<Page> {
   const options = await reader.browser.context.newPage();
   options.on('pageerror', (error) => errors.push(error.message));
@@ -94,7 +101,7 @@ async function openOptions(): Promise<Page> {
 }
 
 const row = (options: Page, term: string) =>
-  options.locator('ul.words li').filter({ has: options.locator('strong', { hasText: term }) });
+  options.locator('ul.words > li').filter({ has: options.locator('strong', { hasText: term }) });
 
 /** Saves straight into the store, for what no click can produce. */
 function seed(words: { exacto: string; prefijo: string; sufijo: string; pathname: string }[]) {
@@ -236,8 +243,8 @@ test('keeps a one-word heading apart from the same text inside other words', asy
   // The heading goes; "Portuguese" and "Portside" stay, and are not painted.
   await page.evaluate(() => (document.getElementById('one-word')!.textContent = 'Harbour'));
   await expect.poll(markCount).toBe(0);
-  const options = await openOptions();
-  await expect(row(options, 'Port').locator('.badge')).toHaveText('No localizada');
+  const words = await openVocabulary();
+  await expect(row(words, 'Port').locator('.where .badge')).toHaveText('No localizada');
 });
 
 test('does not paint an ambiguous or missing place, and says so', async () => {
@@ -248,10 +255,10 @@ test('does not paint an ambiguous or missing place, and says so', async () => {
   const pathname = await page.evaluate(() => location.pathname);
   await seed([{ pathname, exacto: 'vanished', prefijo: 'A word that ', sufijo: ' from here.' }]);
 
-  const options = await openOptions();
-  await expect(row(options, 'buoy')).toHaveAttribute('data-estado', 'ambigua');
-  await expect(row(options, 'buoy').locator('.badge')).toHaveText('Ambigua');
-  await expect(row(options, 'vanished').locator('.badge')).toHaveText('No localizada');
+  const words = await openVocabulary();
+  await expect(row(words, 'buoy').locator('li[data-estado]')).toHaveAttribute('data-estado', 'ambigua');
+  await expect(row(words, 'buoy').locator('.where .badge')).toHaveText('Ambigua');
+  await expect(row(words, 'vanished').locator('.where .badge')).toHaveText('No localizada');
 });
 
 test('does not drift when a native highlight comes and goes', async () => {
@@ -277,9 +284,9 @@ test('loses only the mark of a rewritten paragraph', async () => {
 
   await page.locator('#rewrite-paragraph').click();
   await expect.poll(paintedTexts).toEqual(['harbour']);
-  const options = await openOptions();
-  await expect(row(options, 'shutters').locator('.badge')).toHaveText('No localizada');
-  await expect(row(options, 'harbour').locator('.badge')).toHaveText('Localizada');
+  const words = await openVocabulary();
+  await expect(row(words, 'shutters').locator('.where .badge')).toHaveText('No localizada');
+  await expect(row(words, 'harbour').locator('.where .badge')).toHaveText('Localizada');
 });
 
 test('repaints 300 marks quickly, once per burst, and then stays still', async () => {
@@ -392,7 +399,7 @@ test('shows a card on hover, only over saved words and after a delay', async () 
   await expect(card).toHaveCount(0);
 });
 
-test('edits and deletes from the tooltip and from the options page', async () => {
+test('edits and deletes from the tooltip and from the vocabulary page', async () => {
   await saveWord('slowly', 'despacio');
   await saveWord('twice', 'dos veces');
 
@@ -407,7 +414,7 @@ test('edits and deletes from the tooltip and from the options page', async () =>
   await expect.poll(paintedTexts).toEqual(['twice']);
   await page.keyboard.press('Escape');
 
-  const options = await openOptions();
+  const options = await openVocabulary();
   await row(options, 'twice').getByRole('button', { name: 'Editar' }).click();
   await options.getByLabel('Significado').fill('por duplicado');
   await options.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -420,12 +427,14 @@ test('edits and deletes from the tooltip and from the options page', async () =>
   await page.keyboard.press('Escape');
 
   await options.bringToFront();
-  await row(options, 'twice').getByRole('button', { name: 'Borrar' }).click();
-  await expect(options.locator('#list')).toContainText('Todavía no has guardado');
+  await row(options, 'twice').getByRole('button', { name: 'Borrar palabra' }).click();
+  // The vocabulary page asks before deleting.
+  await options.getByRole('button', { name: 'Borrar definitivamente' }).click();
+  await expect(options.locator('#count')).toContainText('Todavía no has guardado');
   await expect.poll(markCount).toBe(0);
 });
 
-test('opens the options page from the tooltip', async () => {
+test('opens the vocabulary page from the tooltip', async () => {
   await lookUp(page, 'keeper');
   const opened = reader.browser.context.waitForEvent('page');
   await dialogOf(page).getByRole('button', { name: 'Mis palabras' }).click();
@@ -477,14 +486,14 @@ test('exports, clears and imports the same data', async () => {
   const download = options.waitForEvent('download');
   await options.getByRole('button', { name: 'Exportar JSON' }).click();
   const file = await (await download).path();
-  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ formato: 'lector-export', version: 2 });
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ formato: 'lector-export', version: 3 });
 
   await options.getByRole('button', { name: 'Borrar todo' }).click();
   await options.getByRole('button', { name: 'Cancelar' }).click();
   expect(await storedData()).toEqual(original);
   await options.getByRole('button', { name: 'Borrar todo' }).click();
   await options.getByRole('button', { name: 'Borrar definitivamente' }).click();
-  await expect(options.locator('#list')).toContainText('Todavía no has guardado');
+  await expect(options.locator('#status')).toHaveText('Hecho.');
   expect((await storedData()).entradas).toEqual({});
 
   const picker = options.locator('#import');
@@ -506,8 +515,10 @@ test('exports, clears and imports the same data', async () => {
   // Nothing changes before the confirmation.
   expect(await storedData()).toEqual(empty);
   await options.getByRole('button', { name: 'Reemplazar todo' }).click();
-  await expect(options.locator('ul.words li')).toHaveCount(2);
+  await expect(options.locator('#status')).toHaveText('Hecho.');
   expect(await storedData()).toEqual(original);
+  await expect((await openVocabulary()).locator('ul.words > li')).toHaveCount(2);
+  await page.bringToFront();
   await expect.poll(markCount).toBe(2);
 });
 

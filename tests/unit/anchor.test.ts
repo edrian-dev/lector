@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { anchorAll, contextOf, CONTEXT_LENGTH } from '../../src/core/anchor';
+import { anchorAll, contextAt, contextOf, CONTEXT_LENGTH } from '../../src/core/anchor';
+import { tokenize } from '../../src/core/segment';
 import { buildTextMap } from '../../src/core/text-map';
 import { aparicion } from './store-fixtures';
 
@@ -85,8 +86,10 @@ describe('anchorAll', () => {
   });
 
   it('refuses overlapping occurrences too', () => {
-    const root = render('<p>na na na</p>');
-    expect(locate(root, { exacto: 'na na', prefijo: '', sufijo: '' }).estado).toBe('ambigua');
+    // Long enough for two overlapping places to share their whole context.
+    const text = 'na '.repeat(40).trim();
+    const root = render(`<p>${text}</p>`);
+    expect(locate(root, contextAt(text, 45, 50)).estado).toBe('ambigua');
   });
 
   it('finds nothing once the text changed', () => {
@@ -139,6 +142,74 @@ describe('anchorAll', () => {
     expect(locate(root, { exacto: 'lamp', prefijo: 'the inner ', sufijo: '' }).estado).toBe('localizada');
   });
 
+  describe('word boundaries and block edges', () => {
+    /** Saves the whole text of the first element matching `selector`. */
+    const whole = (root: Element, selector: string) => {
+      const map = buildTextMap(root.querySelector(selector)!);
+      const start = map.text.indexOf(map.text.trim());
+      return contextOf(root, map.rangeFor(start, start + map.text.trim().length)!)!;
+    };
+    const ELSEWHERE = '<p>The porter files a Portuguese report about Portside.</p>';
+
+    it.each(['h2', 'td'])('keeps a one-word %s on its own block only', (tag) => {
+      const block = tag === 'td' ? '<table><tbody><tr><td> Port </td></tr></tbody></table>' : '<h2>Port</h2>';
+      const root = render(`${block}${ELSEWHERE}<p>They reach Port by noon.</p>`);
+      const context = whole(root, tag);
+      expect(context).toEqual({ exacto: 'Port', prefijo: '', sufijo: '' });
+      const found = locate(root, context);
+      expect(found.estado === 'localizada' && found.range.startContainer.parentElement!.localName).toBe(tag);
+    });
+
+    it('finds nothing once the original is gone, even if the text survives elsewhere', () => {
+      for (const survivor of [ELSEWHERE, '<p>They reach Port by noon.</p>']) {
+        const root = render(`<h2>Harbour</h2>${survivor}`);
+        expect(locate(root, { exacto: 'Port', prefijo: '', sufijo: '' }).estado).toBe('no-localizada');
+      }
+    });
+
+    it('cannot choose between two cells with the same word', () => {
+      const root = render(`<table><tbody><tr><td>Port</td><td>Port</td></tr></tbody></table>${ELSEWHERE}`);
+      expect(locate(root, whole(root, 'td')).estado).toBe('ambigua');
+    });
+
+    it.each([
+      ['The report is due.', 'port'],
+      ['Every trade-off counts.', 'trade'],
+      ['They don\u2019t wait.', 'don'],
+    ])('never matches inside a longer word: %s', (text, part) => {
+      const root = render(`<p>${text}</p>`);
+      const start = text.indexOf(part);
+      expect(locate(root, contextAt(text, start, start + part.length)).estado).toBe('no-localizada');
+    });
+
+    it('treats a short stored context as the edge of the block', () => {
+      const root = render('<p>Once the last lamp is out.</p>');
+      expect(locate(root, { exacto: 'lamp', prefijo: 'the last ', sufijo: ' is out.' }).estado).toBe('no-localizada');
+      expect(locate(root, { exacto: 'lamp', prefijo: 'Once the last ', sufijo: ' is' }).estado).toBe('no-localizada');
+      expect(locate(root, { exacto: 'lamp', prefijo: 'Once the last ', sufijo: ' is out.' }).estado).toBe('localizada');
+    });
+
+    it('finds every word again from exactly what saving stores', () => {
+      const filler = 'calm water under a pale sky. '.repeat(4);
+      const root = render(
+        `<h2>Tides</h2><p>\n  A short line.  </p><p>\u{1F30A}${'x'.repeat(31)} lone \u{1F30A}${filler}<em>ever</em>more, a trade-off isn\u2019t new.</p>`,
+      );
+      for (const block of root.querySelectorAll('h2, p')) {
+        const map = buildTextMap(block);
+        for (const { start, end, word } of tokenize(map.text)) {
+          const range = map.rangeFor(start, end)!;
+          const context = contextOf(root, range)!;
+          expect(context.prefijo.length).toBeLessThanOrEqual(CONTEXT_LENGTH);
+          expect(context.sufijo.length).toBeLessThanOrEqual(CONTEXT_LENGTH);
+          const found = locate(root, context);
+          if (found.estado === 'ambigua') continue;
+          expect(found.estado, word).toBe('localizada');
+          if (found.estado === 'localizada') expect(found.range.toString(), word).toBe(range.toString());
+        }
+      }
+    });
+  });
+
   it('answers null for a chapter that has no text yet', () => {
     expect(anchorAll(render('<p> </p><div>Loading</div>'), [aparicion()])).toBeNull();
   });
@@ -157,9 +228,11 @@ describe('anchorAll', () => {
     );
     const root = render(paragraphs.map((text) => `<p>${text}</p>`).join(''));
     expect(root.textContent!.length).toBeGreaterThan(200_000);
-    const items = Array.from({ length: 300 }, (_, n) =>
-      aparicion({ id: `a${n}`, exacto: 'reports', prefijo: `Station ${n}-3 `, sufijo: ' a steady swell' }),
-    );
+    const items = Array.from({ length: 300 }, (_, n) => {
+      const text = root.children[n]!.textContent!;
+      const start = text.indexOf(`Station ${n}-3 reports`) + `Station ${n}-3 `.length;
+      return aparicion({ id: `a${n}`, ...contextAt(text, start, start + 'reports'.length) });
+    });
     const started = performance.now();
     const found = anchorAll(root, items)!;
     const elapsed = performance.now() - started;

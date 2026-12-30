@@ -224,6 +224,22 @@ test('marks only the saved one of a repeated word', async () => {
   await expect.poll(painted).toEqual([{ text: 'ferry', before: text.slice(0, third) }]);
 });
 
+test('keeps a one-word heading apart from the same text inside other words', async () => {
+  await saveWord('Port', 'puerto', '#one-word');
+  const mine = [{ text: 'Port', before: '' }];
+  expect(await painted()).toEqual(mine);
+  expect(await page.evaluate(() => [...CSS.highlights.get('lector-guardada')!].map((range) =>
+    (range as Range).startContainer.parentElement!.id))).toEqual(['one-word']);
+  await page.reload();
+  await expect.poll(painted).toEqual(mine);
+
+  // The heading goes; "Portuguese" and "Portside" stay, and are not painted.
+  await page.evaluate(() => (document.getElementById('one-word')!.textContent = 'Harbour'));
+  await expect.poll(markCount).toBe(0);
+  const options = await openOptions();
+  await expect(row(options, 'Port').locator('.badge')).toHaveText('No localizada');
+});
+
 test('does not paint an ambiguous or missing place, and says so', async () => {
   await lookUp(page, 'buoy', 1, '.fixture-twin');
   await saveOpen('boya');

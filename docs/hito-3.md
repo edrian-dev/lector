@@ -37,7 +37,11 @@ El service worker atiende las peticiones de una en una, así dos pestañas no se
 
 ### Cómo se vuelve a encontrar un lugar
 
-Se marca solo si `prefijo + exacto + sufijo` aparece **exactamente una vez** entre todos los bloques del capítulo, comparando con los espacios colapsados. Cero veces: `no-localizada`. Dos o más: `ambigua`. No hay coincidencia aproximada ni «la más cercana»: una marca en el sitio equivocado enseñaría un significado que no corresponde, y eso es peor que no marcar.
+Se marca solo si hay **exactamente un** lugar válido entre todos los bloques del capítulo, comparando con los espacios colapsados. Ninguno: `no-localizada`. Dos o más: `ambigua`. Un lugar es válido si:
+
+- al guardarlo se obtendría exactamente el mismo contexto. Por eso un prefijo de menos de 32 caracteres exige que antes solo haya eso desde el inicio del bloque (vacío: el texto empieza el bloque), y lo mismo con el sufijo y el final;
+- ninguno de sus extremos cae dentro de una palabra, con la misma noción de palabra que la consulta (`port` en `report` o `trade` en `trade-off` no cuentan).
+ No hay coincidencia aproximada ni «la más cercana»: una marca en el sitio equivocado enseñaría un significado que no corresponde, y eso es peor que no marcar.
 
 Los `Range` solo existen dentro del pintado actual y se reconstruyen en cada repintado. El DOM de `#book-content` no se toca: se pinta con CSS Custom Highlight API.
 
@@ -77,9 +81,9 @@ Chromium de Playwright, página local, 29-12-2026.
 
 | Medida | Valor |
 |---|---|
-| Repintado de 300 marcas en un capítulo de 208.424 caracteres | 22,5 a 25,7 ms |
+| Repintado de 300 marcas en un capítulo de 208.424 caracteres | 29,5 a 34,1 ms |
 | 500 mutaciones en 5 ráfagas | 5 repintados; ninguno más tras 2 s de calma |
-| `anchorAll`, 300 apariciones, 202.840 caracteres (jsdom) | 28 ms |
+| `anchorAll`, 300 apariciones, 202.840 caracteres (jsdom) | 33 ms |
 
 ## Problemas encontrados
 
@@ -96,6 +100,7 @@ Pruebas e2e en `tests/e2e/marks.spec.ts`.
 | [x] Guardar desde el tooltip pinta sin cambiar el libro | "saves from the tooltip and paints..." |
 | [x] Las marcas vuelven tras recargar, cambiar de capítulo y `history.back()` | "keeps the marks after a reload..." |
 | [x] Palabra repetida: solo la guardada | "marks only the saved one..."; `anchor.test.ts` |
+| [x] Límite de palabra y bordes de bloque (título de una palabra) | "keeps a one-word heading apart..."; `anchor.test.ts` |
 | [x] Ambigua o ausente: sin marca y señalada | "does not paint an ambiguous or missing place..." |
 | [x] Un subrayado nativo no desplaza las marcas | "does not drift..." |
 | [x] Párrafo reescrito: solo su marca se pierde | "loses only the mark of a rewritten paragraph" |
@@ -110,7 +115,7 @@ Pruebas e2e en `tests/e2e/marks.spec.ts`.
 ## Pendientes y límites conocidos
 
 - **Nada de este hito está verificado en learning.oreilly.com.**
-- En bloques muy cortos (un título o una celda con una sola palabra) no hay contexto: si ese texto aparece en otro sitio, incluso dentro de otra palabra, el lugar queda `ambigua`. Y si el original desaparece y queda una sola coincidencia en otro sitio, se marca esa. Posible mejora: exigir límite de palabra y anclar al inicio o fin del bloque.
+- Un texto guardado en un bloque de menos de 32 caracteres a un lado queda ligado a ese borde: si el sitio u otra extensión añade texto al principio o al final del bloque, deja de localizarse.
 - Un lugar cuyo fragmento no es único se guarda, pero no se marca; al reabrir el tooltip sobre él no figura como guardado (sí en «Mis palabras»).
 - El estado de cada lugar es el de la última visita a su capítulo.
 - Si el sitio cambiara la URL más de 1 s antes que el contenido, los estados serían erróneos hasta el repintado siguiente.

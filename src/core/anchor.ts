@@ -1,5 +1,6 @@
 // Finds saved words again in the text of a chapter. Read-only, exact matching
 // only: a context that is missing or repeated is not painted, never guessed.
+import { tokenize, type WordMatch } from './segment';
 import { CONTEXT_LENGTH, type Aparicion } from './store/types';
 import { BLOCK_SELECTOR, buildTextMap, closestBlock, type TextMap } from './text-map';
 
@@ -79,6 +80,9 @@ export function contextOf(root: Element, range: Range): Context | null {
 
 interface Block {
   start: number;
+  text: string;
+  /** Split into words only when a place in this block is a candidate. */
+  words?: WordMatch[];
   map: TextMap;
   origin: number[];
 }
@@ -95,6 +99,12 @@ function blockAt(blocks: readonly Block[], position: number): Block {
   return blocks[low]!;
 }
 
+/** Whether `position` falls inside a word, as `segment.ts` tells words apart. */
+function splitsWord(block: Block, position: number): boolean {
+  block.words ??= tokenize(block.text);
+  return block.words.some(({ start, end }) => start < position && position < end);
+}
+
 /**
  * One result per appearance, by id. Null while the chapter has no text, so
  * that nothing is concluded from content that has not arrived.
@@ -106,20 +116,35 @@ export function anchorAll(root: Element, apariciones: readonly Aparicion[]): Map
     const map = buildTextMap(element);
     const { text, origin } = collapse(map.text);
     if (!text.trim()) continue;
-    blocks.push({ start: chapter.length, map, origin });
+    blocks.push({ start: chapter.length, text, map, origin });
     chapter += text + BLOCK_END;
   }
   if (blocks.length === 0) return null;
 
-  const locate = ({ exacto, prefijo, sufijo }: Aparicion): Anchor => {
-    const needle = flat(prefijo + exacto + sufijo);
-    const first = chapter.indexOf(needle);
-    if (!exacto || first < 0) return { estado: 'no-localizada' };
-    if (chapter.indexOf(needle, first + 1) >= 0) return { estado: 'ambigua' };
-    const block = blockAt(blocks, first);
-    const start = first - block.start + flat(prefijo).length;
+  const locate = (saved: Aparicion): Anchor => {
+    const exacto = flat(saved.exacto);
+    const prefijo = flat(saved.prefijo);
+    const sufijo = flat(saved.sufijo);
+    const needle = prefijo + exacto + sufijo;
+    let match: { block: Block; start: number } | null = null;
+
+    for (let at = chapter.indexOf(needle); exacto && at >= 0; at = chapter.indexOf(needle, at + 1)) {
+      const block = blockAt(blocks, at);
+      const start = at - block.start + prefijo.length;
+      const end = start + exacto.length;
+      // It counts only if saving it would store this very context: a context
+      // shorter than the cap therefore has to reach the edge of its block.
+      const here = contextAt(block.text, start, end);
+      if (here.prefijo !== prefijo || here.sufijo !== sufijo) continue;
+      if (splitsWord(block, start) || splitsWord(block, end)) continue;
+      if (match) return { estado: 'ambigua' };
+      match = { block, start };
+    }
+    if (!match) return { estado: 'no-localizada' };
+
+    const { block, start } = match;
     const from = block.origin[start];
-    const last = block.origin[start + flat(exacto).length - 1];
+    const last = block.origin[start + exacto.length - 1];
     const range = from === undefined || last === undefined ? null : block.map.rangeFor(from, last + 1);
     return range ? { estado: 'localizada', range } : { estado: 'no-localizada' };
   };

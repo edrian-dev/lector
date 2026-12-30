@@ -2,6 +2,7 @@
 // throws, and its messages are shown to the user.
 import { TITLE_LIMIT } from '../book';
 import { glossaryKey } from '../glossary';
+import { MODELOS } from '../model/settings';
 import { isDate } from '../review/leitner';
 import { ACTIONS, validateShortcut, type Shortcuts } from '../shortcuts';
 import { migrate, VERSION } from './migrate';
@@ -94,6 +95,11 @@ const PROGRESO: Record<string, Check> = {
   aciertos: counter,
   fallos: counter,
   aprendida: (value) => (typeof value === 'boolean' ? null : 'debe ser verdadero o falso'),
+};
+
+const MODELO: Record<string, Check> = {
+  activo: (value) => (typeof value === 'boolean' ? null : 'debe ser verdadero o falso'),
+  modelo: oneOf(MODELOS),
 };
 
 const TITULOS: Record<string, Check> = {
@@ -307,11 +313,13 @@ function check(json: unknown): { data?: Stored; errors: string[] } {
     {
       marcasVisibles: (value) => (typeof value === 'boolean' ? null : 'debe ser verdadero o falso'),
       atajos: (value) => (isRecord(value) ? null : 'debe ser un objeto'),
+      modelo: (value) => (isRecord(value) ? null : 'debe ser un objeto'),
     },
     'ajustes',
     errors,
   );
   if (errors.length > 0) return { errors };
+  fields(data.ajustes.modelo, MODELO, 'ajustes.modelo', errors);
   shortcuts(data.ajustes.atajos, errors);
   userTerms(data.glosarioUsuario, errors);
   progressRecords(data, errors);

@@ -42,8 +42,17 @@ describe('validateImport', () => {
   });
 
   it('accepts what export produces', () => {
-    expect(file()).toMatchObject({ formato: 'lector-export', version: 3, exportado: '2026-02-02T00:00:00.000Z' });
+    expect(file()).toMatchObject({ formato: 'lector-export', version: 4, exportado: '2026-02-02T00:00:00.000Z' });
     expect(validateImport(file())).toEqual({ ok: true, data: data() });
+  });
+
+  it('keeps the model settings, and adds them to a version 3 file', () => {
+    const value = file();
+    value.ajustes.modelo = { activo: true, modelo: 'claude-opus-5-6' };
+    expect(validateImport(value)).toMatchObject({ ok: true, data: { ajustes: { modelo: value.ajustes.modelo } } });
+    const v3 = { ...file(), version: 3 };
+    delete v3.ajustes.modelo;
+    expect(validateImport(v3)).toEqual({ ok: true, data: data() });
   });
 
   it('migrates an older file', () => {
@@ -51,7 +60,7 @@ describe('validateImport', () => {
     delete old.ajustes;
     delete old.repaso;
     delete old.capitulos;
-    expect(validateImport(old)).toMatchObject({ ok: true, data: { version: 3, ajustes: { marcasVisibles: true } } });
+    expect(validateImport(old)).toMatchObject({ ok: true, data: { version: 4, ajustes: { marcasVisibles: true } } });
   });
 
   it.each([null, 3, 'x', [], {}])('rejects %o without throwing', (value) => {
@@ -60,7 +69,7 @@ describe('validateImport', () => {
 
   it('rejects an unknown format and a future version', () => {
     expect(errorsOf({ ...file(), formato: 'otro' })).toContain('formato');
-    expect(errorsOf({ ...file(), version: 4 })).toContain('versión');
+    expect(errorsOf({ ...file(), version: 5 })).toContain('versión');
   });
 
   const broken: [string, (value: any) => void, string][] = [
@@ -83,6 +92,10 @@ describe('validateImport', () => {
     ['a text place without anchor', (v) => (v.apariciones.a1.estado = 'sin-ancla'), 'sin-ancla'],
     ['an unknown kind', (v) => (v.apariciones.a1.tipo = 'audio'), 'tipo'],
     ['a shortcut without modifier', (v) => (v.ajustes.atajos.frase = { code: 'KeyL', alt: false, shift: false, ctrl: false, meta: false }), 'frase'],
+    ['missing model settings', (v) => delete v.ajustes.modelo, 'modelo'],
+    ['an unknown model', (v) => (v.ajustes.modelo.modelo = 'claude-haiku-4-5'), 'modelo'],
+    ['a model switch that is not a boolean', (v) => (v.ajustes.modelo.activo = 'si'), 'activo'],
+    ['an API key among the model settings', (v) => (v.ajustes.modelo.clave = 'x'), 'clave'],
     ['two equal shortcuts', (v) => (v.ajustes.atajos.frase = { ...v.ajustes.atajos.buscar }), 'atajos'],
     ['a user term under another key', (v) => (v.glosarioUsuario.other = term()), 'glosarioUsuario.other'],
     ['a user term without explanation', (v) => (v.glosarioUsuario['tide ledger'] = term({ explicacion: ' ' })), 'explicacion'],

@@ -33,10 +33,10 @@ export const stored = (
   apariciones: Aparicion[] = [],
   marcasVisibles = true,
 ): Stored => ({
-  version: 3,
+  version: 4,
   entradas: Object.fromEntries(entradas.map((item) => [item.id, item])),
   apariciones: Object.fromEntries(apariciones.map((item) => [item.id, item])),
-  ajustes: { marcasVisibles, atajos: DEFAULT_SHORTCUTS },
+  ajustes: { marcasVisibles, atajos: DEFAULT_SHORTCUTS, modelo: { activo: false, modelo: 'claude-haiku-5-5' } },
   glosarioUsuario: {},
   repaso: Object.fromEntries(entradas.map((item) => [item.id, initialProgress(new Date(item.creada))])),
   capitulos: {},

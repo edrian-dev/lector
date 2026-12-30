@@ -43,7 +43,7 @@ describe('migration 2 to 3', () => {
     const before = version2();
     const copy = structuredClone(before);
     const after = migrate(before);
-    expect(after).toMatchObject({ version: 3, capitulos: {} });
+    expect(after).toMatchObject({ version: 4, capitulos: {} });
     expect(after.repaso).toEqual({ e1: fresh });
     expect(before).toEqual(copy);
   });
@@ -56,7 +56,7 @@ describe('migration 2 to 3', () => {
       delete data.ajustes.atajos;
     }
     const result = validateImport({ ...data, version, formato: 'lector-export', exportado: SAVED_AT });
-    expect(result).toMatchObject({ ok: true, data: { version: 3, repaso: { e1: fresh }, capitulos: {} } });
+    expect(result).toMatchObject({ ok: true, data: { version: 4, repaso: { e1: fresh }, capitulos: {} } });
   });
 });
 

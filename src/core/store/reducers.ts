@@ -2,6 +2,7 @@
 // nothing returns the very same document, so that nothing is written.
 import { parsePath, parseTitle, OTHER_BOOK, TITLE_LIMIT } from '../book';
 import { glossaryKey, type UserTerm } from '../glossary';
+import type { Modelo } from '../model/settings';
 import { answer, initialProgress, isDue } from '../review/leitner';
 import { DEFAULT_SHORTCUTS, sameShortcut, type Action, type Shortcut } from '../shortcuts';
 import type { Entrada, Estado, Origen, Stored, Tipo } from './types';
@@ -173,6 +174,16 @@ export function setEstados(store: Stored, changes: readonly EstadoChange[]): Sto
 export function setMarcasVisibles(store: Stored, marcasVisibles: boolean): Stored {
   if (store.ajustes.marcasVisibles === marcasVisibles) return store;
   return { ...store, ajustes: { ...store.ajustes, marcasVisibles } };
+}
+
+export function setModeloActivo(store: Stored, activo: boolean): Stored {
+  if (store.ajustes.modelo.activo === activo) return store;
+  return { ...store, ajustes: { ...store.ajustes, modelo: { ...store.ajustes.modelo, activo } } };
+}
+
+export function setModelo(store: Stored, modelo: Modelo): Stored {
+  if (store.ajustes.modelo.modelo === modelo) return store;
+  return { ...store, ajustes: { ...store.ajustes, modelo: { ...store.ajustes.modelo, modelo } } };
 }
 
 const withTerm = (store: Stored, key: string, term: UserTerm): Stored => ({

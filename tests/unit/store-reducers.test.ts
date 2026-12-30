@@ -9,6 +9,8 @@ import {
   setMarcasVisibles,
   setAtajo,
   resetAtajos,
+  setModeloActivo,
+  setModelo,
   saveTerm,
   deleteTerm,
   setTermHidden,
@@ -165,6 +167,23 @@ describe('user glossary', () => {
     expect(deleteTerm(hidden, 'tide ledger').glosarioUsuario).toEqual({});
     const empty = stored();
     expect(deleteTerm(empty, 'constructor')).toBe(empty);
+  });
+});
+
+describe('model settings', () => {
+  it('starts off, with Haiku', () => {
+    expect(stored().ajustes.modelo).toEqual({ activo: false, modelo: 'claude-haiku-5-5' });
+  });
+
+  it('turns the model on and picks another one, keeping the rest', () => {
+    const next = setModelo(setModeloActivo(stored(), true), 'claude-sonnet-5-6');
+    expect(next.ajustes).toEqual({ ...stored().ajustes, modelo: { activo: true, modelo: 'claude-sonnet-5-6' } });
+  });
+
+  it('returns the same document when nothing changes', () => {
+    const same = stored();
+    expect(setModeloActivo(same, false)).toBe(same);
+    expect(setModelo(same, 'claude-haiku-5-5')).toBe(same);
   });
 });
 

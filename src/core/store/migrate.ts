@@ -1,9 +1,10 @@
 // Brings a stored document up to the current version. Every step is pure.
+import { defaultModelSettings } from '../model/settings';
 import { initialProgress } from '../review/leitner';
 import { DEFAULT_SHORTCUTS } from '../shortcuts';
 import type { Stored } from './types';
 
-export const VERSION = 3;
+export const VERSION = 4;
 
 type Data = Record<string, unknown>;
 export type Migration = (data: Data) => Data;
@@ -49,6 +50,14 @@ export const MIGRATIONS: readonly Migration[] = [
         }),
       ),
       capitulos: {},
+    };
+  },
+  // 3: no model settings yet. The feature starts turned off.
+  (data) => {
+    const settings = data['ajustes'];
+    return {
+      ...data,
+      ajustes: isRecord(settings) ? { modelo: defaultModelSettings(), ...settings } : settings,
     };
   },
 ];

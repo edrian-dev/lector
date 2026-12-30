@@ -1,4 +1,5 @@
 // The contract of the store. The service worker is its only writer.
+import type { Modelo } from '../core/model/settings';
 import type { Stats } from '../core/review/leitner';
 import type { Action, Shortcut, Shortcuts } from '../core/shortcuts';
 import type { EstadoChange, SaveInput, TermInput } from '../core/store/reducers';
@@ -13,6 +14,8 @@ export type StoreRequest =
   | { type: 'store:delete-aparicion'; aparicionId: string }
   | { type: 'store:set-estados'; cambios: EstadoChange[] }
   | { type: 'store:set-visible'; visible: boolean }
+  | { type: 'store:set-modelo-activo'; activo: boolean }
+  | { type: 'store:set-modelo'; modelo: Modelo }
   | { type: 'store:get-settings' }
   | { type: 'store:set-atajo'; action: Action; atajo: Shortcut }
   | { type: 'store:reset-atajos' }
@@ -46,6 +49,8 @@ export interface Responses {
   'store:delete-aparicion': object;
   'store:set-estados': object;
   'store:set-visible': object;
+  'store:set-modelo-activo': object;
+  'store:set-modelo': object;
   'store:get-settings': { atajos: Shortcuts };
   'store:set-atajo': object;
   'store:reset-atajos': object;

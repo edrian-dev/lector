@@ -2,6 +2,7 @@
 
 import type { Titles } from '../book';
 import type { UserTerm } from '../glossary';
+import type { ModelSettings } from '../model/settings';
 import type { Progreso } from '../review/leitner';
 import type { Shortcuts } from '../shortcuts';
 
@@ -48,10 +49,12 @@ export interface Aparicion {
 export interface Ajustes {
   marcasVisibles: boolean;
   atajos: Shortcuts;
+  /** The model-assisted sense selection. The API key is stored apart. */
+  modelo: ModelSettings;
 }
 
 export interface Stored {
-  version: 3;
+  version: 4;
   entradas: Record<string, Entrada>;
   apariciones: Record<string, Aparicion>;
   ajustes: Ajustes;

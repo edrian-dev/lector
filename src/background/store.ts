@@ -2,6 +2,7 @@
 // tabs can never overwrite each other's changes.
 import { glossaryKey } from '../core/glossary';
 import { dueQueue, stats } from '../core/review/leitner';
+import { isModelo } from '../core/model/settings';
 import { ACTIONS, validateShortcut } from '../core/shortcuts';
 import { migrate, VERSION } from '../core/store/migrate';
 import * as reducers from '../core/store/reducers';
@@ -67,6 +68,11 @@ function apply(
       return { store: reducers.setEstados(store, request.cambios) };
     case 'store:set-visible':
       return { store: reducers.setMarcasVisibles(store, request.visible === true) };
+    case 'store:set-modelo-activo':
+      return { store: reducers.setModeloActivo(store, request.activo === true) };
+    case 'store:set-modelo':
+      if (!isModelo(request.modelo)) throw new Error('Modelo desconocido.');
+      return { store: reducers.setModelo(store, request.modelo) };
     case 'store:get-settings':
       return { store, reply: { atajos: store.ajustes.atajos } };
     case 'store:set-atajo': {

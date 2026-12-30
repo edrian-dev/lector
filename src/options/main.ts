@@ -1,6 +1,7 @@
 // The options page: export, import and reset, the user glossary and the
 // shortcuts. The words themselves are on the vocabulary page. Changes go through
 // the service worker, like everywhere else.
+import { VERSION } from '../core/store/migrate';
 import { STORAGE_KEY, type Stored } from '../core/store/types';
 import { toExport, validateImport, type ExportFile } from '../core/store/validate';
 import { send } from '../shared/store-messages';
@@ -121,7 +122,7 @@ byId('clear').addEventListener('click', () => {
     async () => {
       const { ajustes } = await read();
       const empty: Stored = {
-        version: 3,
+        version: VERSION,
         entradas: {},
         apariciones: {},
         ajustes,

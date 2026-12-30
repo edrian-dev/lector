@@ -3,15 +3,22 @@
 // was sent.
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { ChooserError, type ChooserInput, type SenseChooser } from '../core/model/chooser';
-import { interpret } from '../core/model/interpret';
-import { buildPrompt } from '../core/model/prompt';
+import { ChooserError, type SenseChooser, type Translator } from '../core/model/chooser';
+import { interpret, interpretTranslation } from '../core/model/interpret';
+import { buildPrompt, buildTranslationPrompt } from '../core/model/prompt';
 import type { Modelo } from '../core/model/settings';
 
 const FORMAT = jsonSchemaOutputFormat({
   type: 'object',
   properties: { indice: { type: 'integer' } },
   required: ['indice'],
+  additionalProperties: false,
+} as const);
+
+const TRANSLATION_FORMAT = jsonSchemaOutputFormat({
+  type: 'object',
+  properties: { traduccion: { type: 'string' } },
+  required: ['traduccion'],
   additionalProperties: false,
 } as const);
 
@@ -38,19 +45,21 @@ const isUnparsed = (error: unknown): boolean =>
   !(error instanceof Anthropic.APIError) &&
   error.message.startsWith('Failed to parse structured output');
 
-function requestFor(input: ChooserInput): Parameters<Anthropic['messages']['parse']>[0] & {
-  output_config: { format: typeof FORMAT };
-} {
-  const { system, content } = buildPrompt(input);
+function requestFor<F extends typeof FORMAT | typeof TRANSLATION_FORMAT>(
+  modelo: Modelo,
+  { system, content }: { system: string; content: string },
+  format: F,
+  quickTokens: number,
+): Parameters<Anthropic['messages']['parse']>[0] & { output_config: { format: F } } {
   // Haiku answers without thinking. The others always think, and refuse the
   // setting that would turn it off.
-  const quick = input.modelo === 'claude-haiku-5-5';
+  const quick = modelo === 'claude-haiku-5-5';
   return {
-    model: input.modelo,
-    max_tokens: quick ? 64 : 2048,
+    model: modelo,
+    max_tokens: quick ? quickTokens : 2048,
     system,
     messages: [{ role: 'user', content }],
-    output_config: { effort: 'low', format: FORMAT },
+    output_config: { effort: 'low', format },
     ...(quick ? { thinking: { type: 'disabled' } } : {}),
   };
 }
@@ -83,10 +92,23 @@ export function createAnthropic({ apiKey, baseURL, fetch }: AnthropicConfig) {
   const chooser: SenseChooser = async (input) => {
     const api = await client();
     try {
-      const response = await api.messages.parse(requestFor(input), { signal: input.signal });
+      const request = requestFor(input.modelo, buildPrompt(input), FORMAT, 64);
+      const response = await api.messages.parse(request, { signal: input.signal });
       return { indice: interpret(response, input.candidatos.length) };
     } catch (error) {
       if (isUnparsed(error)) return { indice: null };
+      throw new ChooserError(describeError(error));
+    }
+  };
+
+  const translator: Translator = async (input) => {
+    const api = await client();
+    try {
+      const request = requestFor(input.modelo, buildTranslationPrompt(input), TRANSLATION_FORMAT, 128);
+      const response = await api.messages.parse(request, { signal: input.signal });
+      return { traduccion: interpretTranslation(response) };
+    } catch (error) {
+      if (isUnparsed(error)) return { traduccion: null };
       throw new ChooserError(describeError(error));
     }
   };
@@ -101,5 +123,5 @@ export function createAnthropic({ apiKey, baseURL, fetch }: AnthropicConfig) {
     }
   }
 
-  return { chooser, check };
+  return { chooser, translator, check };
 }

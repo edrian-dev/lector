@@ -115,6 +115,63 @@ describe('chooser', () => {
   });
 });
 
+describe('translator', () => {
+  const answered = message('{"traduccion":" destello,\\n brillo "}');
+  const word = (modelo: Modelo = 'claude-haiku-5-5') => {
+    const { candidatos: _none, ...rest } = input(modelo);
+    return rest;
+  };
+
+  it('asks Haiku for a structured translation with thinking off and some room', async () => {
+    const { api, calls } = setup(answered);
+    expect(await api.translator(word())).toEqual({ traduccion: 'destello, brillo' });
+    const [call] = calls;
+    expect(call!.url).toBe(`${BASE}/v1/messages`);
+    expect(call!.body).toMatchObject({
+      model: 'claude-haiku-5-5',
+      max_tokens: 128,
+      thinking: { type: 'disabled' },
+      output_config: {
+        effort: 'low',
+        format: {
+          type: 'json_schema',
+          schema: { type: 'object', required: ['traduccion'], additionalProperties: false },
+        },
+      },
+    });
+    expect(call!.body.messages).toHaveLength(1);
+    expect(call!.body.messages[0].content).toContain('Sentence: "The bar hums."');
+    expect(JSON.stringify(call!.body)).not.toContain(KEY);
+    for (const banned of ['temperature', 'top_p', 'top_k', 'budget_tokens']) {
+      expect(JSON.stringify(call!.body)).not.toContain(banned);
+    }
+  });
+
+  it.each(['claude-sonnet-5-6', 'claude-opus-5-6'] as const)('sends %s no thinking setting', async (modelo) => {
+    const { api, calls } = setup(answered);
+    await api.translator(word(modelo));
+    expect(calls[0]!.body).toMatchObject({ model: modelo, max_tokens: 2048 });
+    expect(calls[0]!.body).not.toHaveProperty('thinking');
+  });
+
+  it.each([
+    ['an empty answer', message('{"traduccion":""}')],
+    ['a refusal', message('', 'refusal')],
+    ['a cut answer', message('{"trad', 'max_tokens')],
+    ['an unmet schema', message('{"traduccion":"x"}', 'schema_enforcement_failed')],
+    ['text that is not JSON', message('destello')],
+    ['no content', { ...message(''), content: [] }],
+  ])('has no translation after %s', async (_name, body) => {
+    const { api } = setup(body);
+    expect(await api.translator(word())).toEqual({ traduccion: null });
+  });
+
+  it('fails with the same messages as the chooser', async () => {
+    const { api } = setup(failure(429, 'rate_limit_error'), 429);
+    await expect(api.translator(word())).rejects.toThrow('Límite de Anthropic alcanzado. Inténtalo más tarde.');
+  });
+});
+
 describe('check', () => {
   it('reads the chosen model, which costs nothing', async () => {
     const { api, calls } = setup({ id: 'claude-opus-5-6', type: 'model' });

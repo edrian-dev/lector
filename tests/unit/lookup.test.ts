@@ -123,6 +123,12 @@ describe('lookupAt', () => {
     expect(lookup('keeper')?.oracion).toBe('A careful keeper checks the gate.');
   });
 
+  it('reports where the word sits in the collapsed sentence', () => {
+    root.innerHTML = '<p>One rang. A  <em>careful</em>\n   keeper checks.</p>';
+    const result = lookup('keeper')!;
+    expect(result.offsetInSentence).toBe(result.oracion.indexOf('keeper'));
+  });
+
   it('returns null outside the root', () => {
     const outside = document.getElementById('ui')!.firstChild!;
     expect(lookupAt(root, outside, 1)).toBeNull();

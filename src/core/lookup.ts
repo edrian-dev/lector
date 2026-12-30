@@ -6,6 +6,8 @@ export interface Lookup {
   palabra: string;
   /** The sentence that contains it. */
   oracion: string;
+  /** Where the word starts inside `oracion`. */
+  offsetInSentence: number;
   /** Where the word sits in the original text nodes. */
   range: Range;
 }
@@ -26,5 +28,8 @@ export function lookupAt(root: Element, node: Node, offset: number): Lookup | nu
   const range = map.rangeFor(word.start, word.end);
   if (!sentence || !range) return null;
 
-  return { palabra: word.word, oracion: sentence.sentence, range };
+  // `oracion` has its whitespace runs collapsed; collapse the prefix alike.
+  const offsetInSentence = map.text.slice(sentence.start, word.start).replace(/\s+/g, ' ').length;
+
+  return { palabra: word.word, oracion: sentence.sentence, offsetInSentence, range };
 }

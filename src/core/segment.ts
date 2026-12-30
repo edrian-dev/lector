@@ -34,6 +34,11 @@ function wordSpans(text: string, locale: string): Span[] {
   return spans;
 }
 
+/** Every word of the text, with the same hyphen merging as `wordAt`. */
+export function tokenize(text: string, locale = 'en'): WordMatch[] {
+  return wordSpans(text, locale).map((span) => ({ ...span, word: text.slice(span.start, span.end) }));
+}
+
 /**
  * The word at a caret position (between characters): the one covering the
  * character after the caret, else the one ending exactly at the caret.

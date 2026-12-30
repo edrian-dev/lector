@@ -1,0 +1,286 @@
+[
+  {
+    "termino": "trade-off",
+    "variantes": [
+      "trade-offs",
+      "trade off",
+      "tradeoff",
+      "tradeoffs"
+    ],
+    "explicacion": "Lo que pierdes a cambio de ganar otra cosa. Casi ninguna decisión de diseño sale gratis.",
+    "ejemplo": "Caching is a trade-off: faster reads, but the data may be old.",
+    "revisado": false
+  },
+  {
+    "termino": "coupling",
+    "variantes": [
+      "couplings",
+      "tight coupling",
+      "loose coupling"
+    ],
+    "explicacion": "Cuánto depende una parte del sistema de otra. Si es alto, cambiar una obliga a cambiar la otra.",
+    "ejemplo": "High coupling meant that a small change in billing broke the reports.",
+    "revisado": false
+  },
+  {
+    "termino": "cohesion",
+    "variantes": [],
+    "explicacion": "Qué tan relacionadas están las cosas que viven juntas en un mismo módulo. Cuanta más, más fácil es entenderlo.",
+    "ejemplo": "The module has low cohesion because it sends email and also computes taxes.",
+    "revisado": false
+  },
+  {
+    "termino": "bounded context",
+    "variantes": [
+      "bounded contexts"
+    ],
+    "explicacion": "Una zona del sistema donde cada palabra del negocio tiene un solo significado. Fuera de ella puede significar otra cosa.",
+    "ejemplo": "Inside the shipping bounded context, an order is just a box with an address.",
+    "revisado": false
+  },
+  {
+    "termino": "technical debt",
+    "variantes": [
+      "tech debt"
+    ],
+    "explicacion": "El costo que queda pendiente cuando eliges un atajo en el código. Si no se paga, cada cambio se vuelve más caro.",
+    "ejemplo": "We skipped the tests to meet the date and took on technical debt.",
+    "revisado": false
+  },
+  {
+    "termino": "single point of failure",
+    "variantes": [
+      "single points of failure",
+      "single-point-of-failure"
+    ],
+    "explicacion": "Una pieza que, si falla, detiene todo el sistema porque no tiene reemplazo.",
+    "ejemplo": "The only database server was a single point of failure.",
+    "revisado": false
+  },
+  {
+    "termino": "eventual consistency",
+    "variantes": [
+      "eventually consistent"
+    ],
+    "explicacion": "Las copias de un dato pueden diferir durante un rato, pero terminan coincidiendo si no hay más cambios.",
+    "ejemplo": "With eventual consistency, a new comment may take a few seconds to appear everywhere.",
+    "revisado": false
+  },
+  {
+    "termino": "idempotent",
+    "variantes": [
+      "idempotency",
+      "idempotence"
+    ],
+    "explicacion": "Una operación que puedes repetir sin que el resultado cambie después de la primera vez.",
+    "ejemplo": "Cancelling a booking is idempotent: a second request changes nothing.",
+    "revisado": false
+  },
+  {
+    "termino": "throughput",
+    "variantes": [],
+    "explicacion": "Cuánto trabajo completa un sistema en un periodo de tiempo, por ejemplo pedidos por segundo.",
+    "ejemplo": "Adding two workers doubled the throughput of the queue.",
+    "revisado": false
+  },
+  {
+    "termino": "latency",
+    "variantes": [
+      "latencies"
+    ],
+    "explicacion": "El tiempo que pasa entre pedir algo y recibir la respuesta.",
+    "ejemplo": "Users in distant regions see higher latency.",
+    "revisado": false
+  },
+  {
+    "termino": "backpressure",
+    "variantes": [
+      "back pressure",
+      "back-pressure"
+    ],
+    "explicacion": "La forma en que un componente saturado le pide al que le envía datos que vaya más despacio.",
+    "ejemplo": "The consumer applies backpressure when its buffer is almost full.",
+    "revisado": false
+  },
+  {
+    "termino": "circuit breaker",
+    "variantes": [
+      "circuit breakers"
+    ],
+    "explicacion": "Un mecanismo que deja de llamar a un servicio que está fallando, para no empeorar el problema. Vuelve a probar más tarde.",
+    "ejemplo": "The circuit breaker opened after ten failed calls to the payment service.",
+    "revisado": false
+  },
+  {
+    "termino": "load balancer",
+    "variantes": [
+      "load balancers",
+      "load balancing"
+    ],
+    "explicacion": "Un repartidor que distribuye las peticiones entre varios servidores iguales.",
+    "ejemplo": "The load balancer stopped sending traffic to the sick server.",
+    "revisado": false
+  },
+  {
+    "termino": "monolith",
+    "variantes": [
+      "monoliths",
+      "monolithic"
+    ],
+    "explicacion": "Una aplicación que se construye y despliega como una sola pieza.",
+    "ejemplo": "The team kept a monolith because one deployment was easy to manage.",
+    "revisado": false
+  },
+  {
+    "termino": "microservice",
+    "variantes": [
+      "microservices",
+      "micro-service",
+      "micro-services"
+    ],
+    "explicacion": "Un servicio pequeño que se encarga de una parte del negocio y se despliega por separado.",
+    "ejemplo": "Each microservice owns its own tables.",
+    "revisado": false
+  },
+  {
+    "termino": "stateless",
+    "variantes": [
+      "statelessness"
+    ],
+    "explicacion": "Que no guarda memoria entre una petición y la siguiente. Así cualquier copia puede atender cualquier petición.",
+    "ejemplo": "A stateless web server can be replaced without losing sessions.",
+    "revisado": false
+  },
+  {
+    "termino": "fault tolerance",
+    "variantes": [
+      "fault-tolerant",
+      "fault tolerant"
+    ],
+    "explicacion": "Capacidad de seguir funcionando aunque alguna parte falle.",
+    "ejemplo": "Running three copies gives the service some fault tolerance.",
+    "revisado": false
+  },
+  {
+    "termino": "scalability",
+    "variantes": [
+      "scalable"
+    ],
+    "explicacion": "Capacidad de atender más trabajo añadiendo recursos, sin rehacer el sistema.",
+    "ejemplo": "The design had poor scalability: every user needed a new thread.",
+    "revisado": false
+  },
+  {
+    "termino": "layered architecture",
+    "variantes": [
+      "layered architectures"
+    ],
+    "explicacion": "Organizar el sistema en capas, donde cada una usa solo lo que ofrece la capa de abajo.",
+    "ejemplo": "In our layered architecture, the screen never talks to the database directly.",
+    "revisado": false
+  },
+  {
+    "termino": "event-driven",
+    "variantes": [
+      "event driven architecture",
+      "event-driven architecture",
+      "event-driven architectures"
+    ],
+    "explicacion": "Un estilo en el que las partes reaccionan a avisos de que algo ocurrió, en lugar de llamarse directamente.",
+    "ejemplo": "In an event-driven system, the warehouse reacts when an order is paid.",
+    "revisado": false
+  },
+  {
+    "termino": "message broker",
+    "variantes": [
+      "message brokers"
+    ],
+    "explicacion": "Un intermediario que recibe mensajes de unos componentes y los entrega a otros.",
+    "ejemplo": "The message broker holds the messages while the printer service is down.",
+    "revisado": false
+  },
+  {
+    "termino": "dependency injection",
+    "variantes": [],
+    "explicacion": "Entregar a un componente las cosas que necesita desde fuera, en vez de que las cree él mismo.",
+    "ejemplo": "Dependency injection let us pass a fake clock to the tests.",
+    "revisado": false
+  },
+  {
+    "termino": "separation of concerns",
+    "variantes": [],
+    "explicacion": "Repartir las responsabilidades para que cada parte se ocupe de un solo asunto.",
+    "ejemplo": "Separation of concerns keeps the pricing rules out of the page layout.",
+    "revisado": false
+  },
+  {
+    "termino": "anti-pattern",
+    "variantes": [
+      "anti-patterns",
+      "antipattern",
+      "antipatterns"
+    ],
+    "explicacion": "Una solución que parece buena y se repite mucho, pero que suele traer problemas.",
+    "ejemplo": "Sharing one database between all teams became an anti-pattern.",
+    "revisado": false
+  },
+  {
+    "termino": "fitness function",
+    "variantes": [
+      "fitness functions",
+      "architecture fitness function",
+      "architectural fitness function"
+    ],
+    "explicacion": "Una comprobación automática que verifica que la arquitectura sigue cumpliendo una cualidad que te importa.",
+    "ejemplo": "A fitness function fails the build when the domain imports the web layer.",
+    "revisado": false
+  },
+  {
+    "termino": "architecture characteristic",
+    "variantes": [
+      "architecture characteristics",
+      "architectural characteristic",
+      "architectural characteristics"
+    ],
+    "explicacion": "Una cualidad que el sistema debe tener, como rapidez o seguridad, y que influye en el diseño.",
+    "ejemplo": "Availability was the most important architecture characteristic for the clinic.",
+    "revisado": false
+  },
+  {
+    "termino": "modularity",
+    "variantes": [
+      "modular"
+    ],
+    "explicacion": "Dividir el sistema en piezas con límites claros que se pueden entender y cambiar por separado.",
+    "ejemplo": "Good modularity let two teams work without blocking each other.",
+    "revisado": false
+  },
+  {
+    "termino": "deployment pipeline",
+    "variantes": [
+      "deployment pipelines"
+    ],
+    "explicacion": "La serie de pasos automáticos que lleva un cambio desde el código hasta producción.",
+    "ejemplo": "The deployment pipeline runs the tests before anything reaches customers.",
+    "revisado": false
+  },
+  {
+    "termino": "service discovery",
+    "variantes": [],
+    "explicacion": "La manera en que un servicio averigua dónde está otro cuando las direcciones cambian.",
+    "ejemplo": "Service discovery finds the new copy of the catalog after a restart.",
+    "revisado": false
+  },
+  {
+    "termino": "rollback",
+    "variantes": [
+      "rollbacks",
+      "roll back",
+      "rolled back",
+      "rolling back"
+    ],
+    "explicacion": "Volver a la versión o al estado anterior cuando un cambio sale mal.",
+    "ejemplo": "The release broke the search, so we did a rollback.",
+    "revisado": false
+  }
+]

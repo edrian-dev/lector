@@ -1,14 +1,22 @@
-// Owns the glossary, the dictionary and the saved words. Reads only files
-// packaged with the extension: nothing is ever sent anywhere.
+// Owns the glossary, the dictionary, the saved words and the API key. It reads
+// files packaged with the extension; only when the user has turned the model on,
+// with their own key, is a word and its sentence sent to Anthropic.
 import glossaryEntries from '../../data/glosario.json';
 import { analyzePhrase, searchTerm } from '../core/analyze';
 import { createShardDictionary, type Attribution, type Shard } from '../core/dictionary';
 import { createGlossary, mergeGlossary, type Glossary } from '../core/glossary';
+import { CACHE_KEY, createChoiceCache } from '../core/model/cache';
+import { isOptionsSender, SECRET_KEY } from '../core/model/secret';
+import { defaultModelSettings } from '../core/model/settings';
+import { createSuggester } from '../core/model/suggest';
 import { resolve, type Sources } from '../core/resolve';
 import { migrate } from '../core/store/migrate';
 import { STORAGE_KEY } from '../core/store/types';
 import { isLookupRequest, isPhraseRequest, isSearchRequest } from '../shared/messages';
+import { isCacheRequest, isSecretRequest, isSenseRequest, type CacheAnswer } from '../shared/model-messages';
 import { isStoreRequest, STORE_CHANGED } from '../shared/store-messages';
+import { createAnthropic } from './anthropic';
+import { createSecretHandler } from './secrets';
 import { createStoreService } from './store';
 
 const packaged = (file: string) => fetch(chrome.runtime.getURL(`dict/${file}`));
@@ -92,9 +100,76 @@ const store = createStoreService({
 // Lets the tests seed many words without going through the interface.
 if (LECTOR_DEV) Object.assign(globalThis, { lectorStore: store });
 
+const modelSettings = async () => {
+  try {
+    return migrate(await read()).ajustes.modelo;
+  } catch {
+    // Data this version cannot read: nothing is sent.
+    return defaultModelSettings();
+  }
+};
+
+const readKey = async (): Promise<string | null> => {
+  const value = (await chrome.storage.local.get(SECRET_KEY))[SECRET_KEY];
+  return typeof value === 'string' && value ? value : null;
+};
+
+const anthropic = createAnthropic({ apiKey: readKey, baseURL: LECTOR_API_URL });
+
+const cache = createChoiceCache({
+  read: async () => (await chrome.storage.local.get(CACHE_KEY))[CACHE_KEY],
+  write: (entries) => chrome.storage.local.set({ [CACHE_KEY]: entries }),
+});
+
+const suggest = createSuggester({
+  settings: modelSettings,
+  hasKey: async () => (await readKey()) !== null,
+  resolve: async (query) => resolve(query, { glossary: await glossary(), dictionary }),
+  cache,
+  chooser: anthropic.chooser,
+  // Above the two attempts of the client: whatever happens, the wait ends.
+  signal: () => AbortSignal.timeout(35_000),
+});
+
+const secrets = createSecretHandler({
+  read: readKey,
+  write: (key) => chrome.storage.local.set({ [SECRET_KEY]: key }),
+  remove: () => chrome.storage.local.remove(SECRET_KEY),
+  restricted,
+  check: async () => anthropic.check((await modelSettings()).modelo),
+  disable: async () => {
+    await store.handle({ type: 'store:set-modelo-activo', activo: false });
+  },
+});
+
+async function cacheAnswer(clear: boolean): Promise<CacheAnswer> {
+  try {
+    if (clear) await cache.clear();
+    return { ok: true, entradas: await cache.size() };
+  } catch {
+    return { ok: false, error: 'No se pudo leer la caché del modelo.' };
+  }
+}
+
 chrome.runtime.onMessage.addListener(
   (message: unknown, sender, sendResponse: (response: unknown) => void) => {
     if (sender.id !== chrome.runtime.id) return false;
+    if (isSecretRequest(message) || isCacheRequest(message)) {
+      // The key and the cache are managed from the options page only.
+      if (!isOptionsSender(sender, chrome.runtime.id, chrome.runtime.getURL('options.html'))) return false;
+      const answer = isSecretRequest(message) ? secrets(message) : cacheAnswer(message.type === 'cache:clear');
+      void answer.then(sendResponse);
+      return true;
+    }
+    if (isSenseRequest(message)) {
+      const tab = sender.tab?.id;
+      const onPending = () => {
+        if (tab === undefined) return;
+        chrome.tabs.sendMessage(tab, { type: 'sense:pending', id: message.id }).catch(() => {});
+      };
+      void suggest(message, onPending).then(sendResponse);
+      return true;
+    }
     if (isStoreRequest(message)) {
       void store.handle(message).then(sendResponse);
       return true;

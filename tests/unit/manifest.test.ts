@@ -12,9 +12,9 @@ describe('createManifest', () => {
       expect(manifest.manifest_version).toBe(3);
     });
 
-    it('requests storage and nothing else', () => {
+    it('requests storage, the one host of the optional model, and nothing else', () => {
       expect(manifest.permissions).toEqual(['storage']);
-      expect(manifest).not.toHaveProperty('host_permissions');
+      expect(manifest.host_permissions).toEqual(['https://api.anthropic.com/*']);
       expect(manifest).not.toHaveProperty('optional_permissions');
       expect(manifest).not.toHaveProperty('optional_host_permissions');
     });
@@ -56,9 +56,9 @@ describe('createManifest', () => {
       expect(manifest.content_scripts[0]?.matches).toEqual([PROD_MATCH, DEV_MATCH]);
     });
 
-    it('requests the same single permission', () => {
+    it('requests the same single permission and host', () => {
       expect(manifest.permissions).toEqual(['storage']);
-      expect(manifest).not.toHaveProperty('host_permissions');
+      expect(manifest.host_permissions).toEqual(['https://api.anthropic.com/*']);
     });
 
     it('is distinguishable from the production build by name', () => {

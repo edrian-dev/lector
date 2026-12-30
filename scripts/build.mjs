@@ -76,6 +76,8 @@ const common = {
     LECTOR_DEV: String(dev),
     // Development links lead to the local fixture (scripts/serve.mjs).
     LECTOR_READER_ORIGIN: JSON.stringify(dev ? 'http://localhost:5179' : 'https://learning.oreilly.com'),
+    // Development builds never reach Anthropic: the local server imitates it.
+    LECTOR_API_URL: JSON.stringify(dev ? 'http://localhost:5179/fake-anthropic' : 'https://api.anthropic.com'),
   },
 };
 

@@ -1,34 +1,47 @@
-// Alt/Option + Shift + M hides or shows every mark, in every tab.
+// The keyboard shortcuts, configured in the options page. A shortcut only
+// keeps the key from the page when it actually does something.
+import { ACTIONS, DEFAULT_SHORTCUTS, matchShortcut, readShortcuts, type Action } from '../core/shortcuts';
+import { STORAGE_KEY, type Stored } from '../core/store/types';
 import { send } from '../shared/store-messages';
-import { showToast } from '../ui/card';
-import { BOOK_CONTENT_ID, type Marks } from './marks';
+import { BOOK_CONTENT_ID } from './marks';
 
-/** Whether the keys are going into some text field, the site's or ours. */
-function isTyping(event: KeyboardEvent): boolean {
-  const target = event.composedPath()[0];
+/** Returns whether it did anything. */
+export type Handler = (bookContent: Element) => boolean;
+
+/** Whether the keys are going into a text field of the page, not of ours. */
+function isTypingInPage(event: KeyboardEvent): boolean {
+  const path = event.composedPath();
+  if (path.some((node) => node instanceof HTMLElement && node.id === 'lector-root')) return false;
+  const target = path[0];
   return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.matches('input, textarea, select'))
+    target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))
   );
 }
 
-export function startShortcut(marks: Marks): void {
+export function startShortcuts(handlers: Record<Action, Handler>): void {
+  let shortcuts = DEFAULT_SHORTCUTS;
+  let changed = false;
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const change = changes[STORAGE_KEY];
+    if (area !== 'local' || !change) return;
+    changed = true;
+    shortcuts = readShortcuts((change.newValue as Stored | undefined)?.ajustes?.atajos);
+  });
+  send({ type: 'store:get-settings' })
+    .then(({ atajos }) => {
+      if (!changed) shortcuts = readShortcuts(atajos);
+    })
+    // The defaults keep working.
+    .catch(() => {});
+
   document.addEventListener(
     'keydown',
     (event) => {
-      // By physical key: with Option, macOS types a different character.
-      if (event.code !== 'KeyM' || !event.altKey || !event.shiftKey) return;
-      if (event.ctrlKey || event.metaKey || event.repeat || isTyping(event)) return;
-      const root = document.getElementById(BOOK_CONTENT_ID);
-      if (!root) return;
-      event.preventDefault();
-      const visible = !marks.visible();
-      void send({ type: 'store:set-visible', visible })
-        .then(async () => {
-          await marks.refresh();
-          showToast(visible ? 'Marcas visibles' : 'Marcas ocultas', root);
-        })
-        .catch(() => showToast('Recarga la página para seguir usando Lector.', root));
+      const action = ACTIONS.find((name) => matchShortcut(event, shortcuts[name]));
+      if (!action || event.repeat || isTypingInPage(event)) return;
+      const bookContent = document.getElementById(BOOK_CONTENT_ID);
+      if (bookContent && handlers[action](bookContent)) event.preventDefault();
     },
     { capture: true },
   );

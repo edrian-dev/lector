@@ -1,6 +1,10 @@
 // Every change to the stored document, as pure functions. A change that does
 // nothing returns the very same document, so that nothing is written.
-import type { Entrada, Estado, Origen, Stored } from './types';
+import { glossaryKey, type UserTerm } from '../glossary';
+import { DEFAULT_SHORTCUTS, sameShortcut, type Action, type Shortcut } from '../shortcuts';
+import type { Entrada, Estado, Origen, Stored, Tipo } from './types';
+
+export type TermInput = Pick<UserTerm, 'termino' | 'variantes' | 'explicacion' | 'ejemplo' | 'nota'>;
 
 export interface SaveInput {
   termino: string;
@@ -12,6 +16,8 @@ export interface SaveInput {
   exacto: string;
   prefijo: string;
   sufijo: string;
+  /** Where the word was: in the text (default) or in an image. */
+  tipo?: Tipo;
 }
 
 export interface Ids {
@@ -32,7 +38,7 @@ export function save(
   input: SaveInput,
   { newId, now }: Ids,
 ): { store: Stored; entradaId: string; aparicionId: string } {
-  const { termino, formaBase, origen, pathname, exacto, prefijo, sufijo } = input;
+  const { termino, formaBase, origen, pathname, exacto, prefijo, sufijo, tipo = 'texto' } = input;
   const significado = input.significado.trim();
   const nota = input.nota.trim();
   const date = now();
@@ -51,6 +57,7 @@ export function save(
   const same = Object.values(store.apariciones).find(
     (item) =>
       item.entradaId === entrada.id &&
+      item.tipo === tipo &&
       item.pathname === pathname &&
       item.exacto === exacto &&
       item.prefijo === prefijo &&
@@ -63,12 +70,13 @@ export function save(
   const aparicion = {
     id,
     entradaId: entrada.id,
+    tipo,
     pathname,
     exacto,
     prefijo,
     sufijo,
     fecha: date,
-    estado: 'sin-comprobar' as const,
+    estado: tipo === 'imagen' ? ('sin-ancla' as const) : ('sin-comprobar' as const),
   };
   return {
     store: { ...store, entradas, apariciones: { ...store.apariciones, [id]: aparicion } },
@@ -117,7 +125,10 @@ export function deleteAparicion(store: Stored, id: string): Stored {
 
 export function setEstados(store: Stored, changes: readonly EstadoChange[]): Stored {
   const real = changes.filter(
-    ({ id, estado }) => Object.hasOwn(store.apariciones, id) && store.apariciones[id]!.estado !== estado,
+    ({ id, estado }) =>
+      Object.hasOwn(store.apariciones, id) &&
+      store.apariciones[id]!.tipo !== 'imagen' &&
+      store.apariciones[id]!.estado !== estado,
   );
   if (real.length === 0) return store;
   const apariciones = { ...store.apariciones };
@@ -128,6 +139,57 @@ export function setEstados(store: Stored, changes: readonly EstadoChange[]): Sto
 export function setMarcasVisibles(store: Stored, marcasVisibles: boolean): Stored {
   if (store.ajustes.marcasVisibles === marcasVisibles) return store;
   return { ...store, ajustes: { ...store.ajustes, marcasVisibles } };
+}
+
+const withTerm = (store: Stored, key: string, term: UserTerm): Stored => ({
+  ...store,
+  glosarioUsuario: { ...store.glosarioUsuario, [key]: term },
+});
+
+export function saveTerm(store: Stored, input: TermInput, now: string): Stored {
+  const termino = input.termino.trim();
+  return withTerm(store, glossaryKey(termino), {
+    termino,
+    variantes: input.variantes.map((variant) => variant.trim()).filter(Boolean),
+    explicacion: input.explicacion.trim(),
+    ejemplo: input.ejemplo.trim(),
+    nota: input.nota.trim(),
+    actualizada: now,
+  });
+}
+
+/** Removing the user's record brings the packaged entry back, if there is one. */
+export function deleteTerm(store: Stored, termino: string): Stored {
+  const key = glossaryKey(termino);
+  if (!Object.hasOwn(store.glosarioUsuario, key)) return store;
+  return { ...store, glosarioUsuario: without(store.glosarioUsuario, (_, other) => other === key) };
+}
+
+export function setTermHidden(store: Stored, termino: string, hidden: boolean, now: string): Stored {
+  const key = glossaryKey(termino);
+  const current = Object.hasOwn(store.glosarioUsuario, key) ? store.glosarioUsuario[key]! : undefined;
+  if (hidden) {
+    const blank = { termino: termino.trim(), variantes: [], explicacion: '', ejemplo: '', nota: '' };
+    return withTerm(store, key, { ...(current ?? blank), oculto: true, actualizada: now });
+  }
+  if (!current?.oculto) return store;
+  if (!current.explicacion) return deleteTerm(store, key);
+  const { oculto: _oculto, ...shown } = current;
+  return withTerm(store, key, { ...shown, actualizada: now });
+}
+
+export function setAtajo(store: Stored, action: Action, spec: Shortcut): Stored {
+  if (sameShortcut(store.ajustes.atajos[action], spec)) return store;
+  const atajos = { ...store.ajustes.atajos, [action]: spec };
+  return { ...store, ajustes: { ...store.ajustes, atajos } };
+}
+
+export function resetAtajos(store: Stored): Stored {
+  let next = store;
+  for (const action of Object.keys(DEFAULT_SHORTCUTS) as Action[]) {
+    next = setAtajo(next, action, DEFAULT_SHORTCUTS[action]);
+  }
+  return next;
 }
 
 /** Import replaces everything. */

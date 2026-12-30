@@ -1,7 +1,8 @@
 // Brings a stored document up to the current version. Every step is pure.
+import { DEFAULT_SHORTCUTS } from '../shortcuts';
 import type { Stored } from './types';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 type Data = Record<string, unknown>;
 export type Migration = (data: Data) => Data;
@@ -18,6 +19,22 @@ export const MIGRATIONS: readonly Migration[] = [
     apariciones: isRecord(data['apariciones']) ? data['apariciones'] : {},
     ajustes: isRecord(data['ajustes']) ? data['ajustes'] : { marcasVisibles: true },
   }),
+  // 1: every place was in the text; no user glossary or shortcuts yet.
+  // What is not understood is left for validation to report.
+  (data) => {
+    const places = data['apariciones'];
+    const settings = data['ajustes'];
+    return {
+      ...data,
+      apariciones: isRecord(places)
+        ? Object.fromEntries(
+            Object.entries(places).map(([id, place]) => [id, isRecord(place) ? { tipo: 'texto', ...place } : place]),
+          )
+        : places,
+      ajustes: isRecord(settings) ? { atajos: structuredClone(DEFAULT_SHORTCUTS), ...settings } : settings,
+      glosarioUsuario: isRecord(data['glosarioUsuario']) ? data['glosarioUsuario'] : {},
+    };
+  },
 ];
 
 /**

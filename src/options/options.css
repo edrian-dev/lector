@@ -44,8 +44,8 @@ button.danger { border-color: var(--danger); background: transparent; color: var
 #confirm { margin: 12px 0; padding: 4px 16px; border: 1px solid var(--danger); border-radius: 8px; }
 #confirm h2 { margin-top: 8px; }
 #confirm ul { margin: 6px 0; padding-left: 20px; }
-ul.words { margin: 0; padding: 0; list-style: none; }
-ul.words li { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+ul.words, ul.cards { margin: 0 0 12px; padding: 0; list-style: none; }
+ul.words li, ul.cards li { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .badge { display: inline-block; margin-left: 8px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-size: 12px; }
 li[data-estado='no-localizada'] .badge, li[data-estado='ambigua'] .badge { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; }
 textarea {
@@ -61,3 +61,22 @@ textarea {
   font: inherit;
   resize: vertical;
 }
+
+input[type='text'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+input[readonly] { color: var(--muted); }
+.problem { color: var(--danger); }
+.problem:empty { display: none; }
+.copied { color: var(--muted); font-size: 13px; }
+.offscreen { position: absolute; left: -9999px; }
+#shortcut-list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }

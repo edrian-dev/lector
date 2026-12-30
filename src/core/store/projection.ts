@@ -8,7 +8,7 @@ export function paintProjection(value: unknown, pathname: string): string {
   const apariciones = Object.values(store?.apariciones ?? {})
     .filter((item) => item.pathname === pathname)
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map(({ id, entradaId, exacto, prefijo, sufijo }) => [id, entradaId, exacto, prefijo, sufijo]);
+    .map(({ id, entradaId, exacto, prefijo, sufijo, tipo }) => [id, entradaId, exacto, prefijo, sufijo, tipo]);
   const used = new Set(apariciones.map(([, entradaId]) => entradaId!));
   const entradas = [...used].sort().map((id) => {
     const entrada = store?.entradas?.[id];

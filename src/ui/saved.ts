@@ -1,7 +1,9 @@
 // The saving part of the tooltip: what is already saved for this word, and the
 // form that saves it. All data is inserted as text.
+import { formatNote } from '../core/note';
 import type { Aparicion, Entrada, Origen } from '../core/store/types';
 import { LIMITS } from '../core/store/types';
+import { copyNoteControl } from './copy';
 import { el } from './render';
 
 export interface SavedItem {
@@ -26,6 +28,8 @@ export interface SavePort {
   edit(entradaId: string, significado: string, nota: string): Promise<void>;
   remove(aparicionId: string): Promise<void>;
   openOptions(): void;
+  /** Opens the search for a word that is not in the text. */
+  openSearch(): void;
 }
 
 export interface SavePanel {
@@ -55,14 +59,15 @@ function field(label: string, value: string, max: number, required: boolean) {
 
 const button = (text: string, type: 'button' | 'submit' = 'button') => el('button', { type, class: 'action' }, text);
 
-/** Meaning and note, with a submit and a cancel button. */
+/** Meaning and note, with a submit button and, if it can be left, a cancel one. */
 function editor(
   values: { significado: string; nota: string },
   submitLabel: string,
   submit: (significado: string, nota: string) => Promise<void>,
-  cancel: () => void,
+  cancel: (() => void) | null,
+  meaningLabel = 'Significado',
 ) {
-  const meaning = field('Significado', values.significado, LIMITS.significado, true);
+  const meaning = field(meaningLabel, values.significado, LIMITS.significado, true);
   const note = field('Nota (opcional)', values.nota, LIMITS.nota, false);
   const cancelButton = button('Cancelar');
   const submitButton = button(submitLabel, 'submit');
@@ -73,9 +78,9 @@ function editor(
     meaning.label,
     note.label,
     error,
-    el('div', { class: 'row' }, submitButton, cancelButton),
+    el('div', { class: 'row' }, submitButton, ...(cancel ? [cancelButton] : [])),
   );
-  cancelButton.addEventListener('click', cancel);
+  if (cancel) cancelButton.addEventListener('click', cancel);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!meaning.input.value.trim()) {
@@ -95,19 +100,24 @@ function editor(
 export function createSavePanel(
   port: SavePort,
   context: {
-    palabra: string;
+    /** The word, phrase or typed term being looked up. */
+    term: () => string;
+    /** A phrase has no sense to choose: its form is always open. */
+    phrase?: boolean;
     results: HTMLElement;
     body: HTMLElement;
     /** Called whenever the height of the tooltip may have changed. */
     changed: () => void;
   },
 ): SavePanel {
-  const { palabra, results, body, changed } = context;
+  const { term, phrase = false, results, body, changed } = context;
   const list = el('div', { class: 'saved' });
   const form = el('div', { class: 'save' });
   const openButton = button('Guardar palabra');
+  const searchButton = el('button', { type: 'button', class: 'link search-open' }, 'Buscar');
   const optionsButton = el('button', { type: 'button', class: 'link' }, 'Mis palabras');
-  const bar = el('div', { class: 'actions' }, openButton, optionsButton);
+  const bar = el('div', { class: 'actions' }, openButton, searchButton, optionsButton);
+  searchButton.addEventListener('click', () => port.openSearch());
   openButton.hidden = true;
 
   let editing: string | null = null;
@@ -120,7 +130,7 @@ export function createSavePanel(
   function choice(significado: string, nota: string): Choice {
     const section = selected()?.closest<HTMLElement>('[data-termino]');
     return {
-      termino: section?.dataset['termino'] ?? palabra,
+      termino: section?.dataset['termino'] ?? term(),
       formaBase: section?.dataset['forma'] ?? '',
       origen: (section?.dataset['origen'] as Origen | undefined) ?? 'manual',
       significado,
@@ -133,6 +143,23 @@ export function createSavePanel(
     form.replaceChildren();
     openButton.hidden = false;
     changed();
+  }
+
+  /** The phrase form: the meaning is always typed by the user. */
+  function phraseForm(): void {
+    const { form: element } = editor(
+      { significado: '', nota: '' },
+      'Guardar frase',
+      async (significado, nota) => {
+        await port.save({ termino: term(), formaBase: '', origen: 'manual', significado, nota });
+        phraseForm();
+        render();
+        body.scrollTop = 0;
+      },
+      null,
+      'Mi significado',
+    );
+    form.replaceChildren(element);
   }
 
   openButton.addEventListener('click', () => {
@@ -198,7 +225,8 @@ export function createSavePanel(
     }
     view.append(el('p', { class: 'meaning' }, entrada.significado));
     if (entrada.nota) view.append(el('p', { class: 'note' }, `Nota: ${entrada.nota}`));
-    if (!painted) view.append(el('p', { class: 'problem' }, UNMARKED));
+    if (aparicion.tipo === 'imagen') view.append(el('p', { class: 'note' }, 'En una imagen: no se marca en el texto.'));
+    else if (!painted) view.append(el('p', { class: 'problem' }, UNMARKED));
     const edit = button('Editar');
     const remove = button('Borrar');
     edit.addEventListener('click', () => {
@@ -216,7 +244,8 @@ export function createSavePanel(
         () => (remove.disabled = false),
       );
     });
-    view.append(el('div', { class: 'row' }, edit, remove));
+    const copy = copyNoteControl(() => formatNote(entrada, aparicion));
+    view.append(el('div', { class: 'row' }, edit, remove, copy));
     return view;
   }
 
@@ -233,7 +262,9 @@ export function createSavePanel(
     form,
     bar,
     ready() {
-      openButton.hidden = false;
+      if (phrase) {
+        if (!form.hasChildNodes()) phraseForm();
+      } else if (!adding) openButton.hidden = false;
       render();
     },
     refresh() {

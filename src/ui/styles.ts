@@ -173,4 +173,30 @@ textarea {
   pointer-events: none;
 }
 .toast:empty { padding: 0; border: 0; box-shadow: none; }
+
+.actions { flex-wrap: wrap; }
+.actions .link { margin-left: 0; }
+.actions .link:last-child { margin-left: auto; }
+input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+input[readonly] { color: var(--muted); }
+.row { flex-wrap: wrap; }
+.glossary-editor:empty { display: none; }
+.recognised { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.recognised ul { margin: 0 0 6px; padding-left: 18px; }
+.found { margin-bottom: 4px; }
+.found summary { width: auto; color: var(--fg); }
+.senses { margin: 4px 0 6px 12px; }
+.copied { color: var(--muted); font-size: 12px; }
+.offscreen { position: absolute; left: -9999px; }
 `;

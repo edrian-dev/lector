@@ -241,3 +241,11 @@ describe('anchorAll', () => {
     expect(elapsed).toBeLessThan(3000);
   });
 });
+
+describe('places in an image', () => {
+  it('are never anchored, even when the term is in the text', () => {
+    const root = render('<p>glim</p>');
+    const image = aparicion({ tipo: 'imagen', prefijo: '', sufijo: '', estado: 'sin-ancla' });
+    expect(anchorAll(root, [image])!.size).toBe(0);
+  });
+});

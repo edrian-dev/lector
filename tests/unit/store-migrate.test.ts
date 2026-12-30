@@ -3,7 +3,7 @@ import { migrate, VERSION } from '../../src/core/store/migrate';
 import { aparicion, entrada, stored } from './store-fixtures';
 
 describe('migrate', () => {
-  it.each([undefined, null, {}])('turns an empty store (%o) into an empty v1', (raw) => {
+  it.each([undefined, null, {}])('turns an empty store (%o) into an empty v2', (raw) => {
     expect(migrate(raw)).toEqual(stored());
   });
 
@@ -16,6 +16,14 @@ describe('migrate', () => {
   it('leaves a current document as it is', () => {
     const current = stored([entrada()], [aparicion()], false);
     expect(migrate(current)).toEqual(current);
+  });
+
+  it('turns a v1 document into v2, keeping all of it', () => {
+    const { tipo: _tipo, ...place } = aparicion();
+    const v1 = { version: 1, entradas: { e1: entrada() }, apariciones: { a1: place }, ajustes: { marcasVisibles: false } };
+    const before = structuredClone(v1);
+    expect(migrate(v1)).toEqual(stored([entrada()], [aparicion()], false));
+    expect(v1).toEqual(before);
   });
 
   it('runs every step in order', () => {

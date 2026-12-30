@@ -7,6 +7,11 @@ import {
   save,
   setEstados,
   setMarcasVisibles,
+  setAtajo,
+  resetAtajos,
+  saveTerm,
+  deleteTerm,
+  setTermHidden,
   type SaveInput,
 } from '../../src/core/store/reducers';
 import { aparicion, entrada, stored } from './store-fixtures';
@@ -110,5 +115,68 @@ describe('other mutations', () => {
     expect(setEstados(two(), [{ id: 'a2', estado: 'ambigua' }]).apariciones['a2']!.estado).toBe('ambigua');
     expect(setMarcasVisibles(two(), false).ajustes.marcasVisibles).toBe(false);
     expect(replaceAll(two(), stored())).toEqual(stored());
+  });
+});
+
+describe('image places', () => {
+  const image: SaveInput = { ...input, tipo: 'imagen', prefijo: '', sufijo: '' };
+
+  it('is stored without anchor and apart from a text place', () => {
+    const first = save(stored(), image, deps());
+    expect(first.store.apariciones['id2']).toMatchObject({ tipo: 'imagen', estado: 'sin-ancla' });
+    let count = 10;
+    const again = save(first.store, { ...input, prefijo: '', sufijo: '' }, { ...deps(), newId: () => `n${(count += 1)}` });
+    expect(Object.keys(again.store.apariciones)).toHaveLength(2);
+  });
+
+  it('never changes its state', () => {
+    const before = stored([entrada()], [aparicion({ tipo: 'imagen', estado: 'sin-ancla' })]);
+    expect(setEstados(before, [{ id: 'a1', estado: 'ambigua' }])).toBe(before);
+  });
+});
+
+describe('user glossary', () => {
+  const term = { termino: 'Tide-Ledger', variantes: [' tide ledgers ', ''], explicacion: ' Cuaderno. ', ejemplo: '', nota: '' };
+  const now = '2026-03-03T00:00:00.000Z';
+
+  it('stores a term under its normalized key, trimmed', () => {
+    const next = saveTerm(stored(), term, now);
+    expect(next.glosarioUsuario['tide ledger']).toEqual({
+      termino: 'Tide-Ledger',
+      variantes: ['tide ledgers'],
+      explicacion: 'Cuaderno.',
+      ejemplo: '',
+      nota: '',
+      actualizada: now,
+    });
+  });
+
+  it('hides a packaged term, and restoring it removes the record', () => {
+    const hidden = setTermHidden(stored(), 'Coupling', true, now);
+    expect(hidden.glosarioUsuario['coupling']).toMatchObject({ oculto: true, explicacion: '' });
+    expect(setTermHidden(hidden, 'coupling', false, now).glosarioUsuario).toEqual({});
+  });
+
+  it('keeps the own text of a term that is hidden and restored', () => {
+    const hidden = setTermHidden(saveTerm(stored(), term, now), 'tide ledger', true, now);
+    expect(setTermHidden(hidden, 'tide ledger', false, now).glosarioUsuario['tide ledger']).toMatchObject({
+      explicacion: 'Cuaderno.',
+    });
+    expect(deleteTerm(hidden, 'tide ledger').glosarioUsuario).toEqual({});
+    const empty = stored();
+    expect(deleteTerm(empty, 'constructor')).toBe(empty);
+  });
+});
+
+describe('shortcuts', () => {
+  const k = { code: 'KeyK', alt: true, shift: false, ctrl: false, meta: false };
+
+  it('sets one and resets them all', () => {
+    const next = setAtajo(stored(), 'frase', k);
+    expect(next.ajustes.atajos.frase).toEqual(k);
+    expect(resetAtajos(next)).toEqual(stored());
+    const same = stored();
+    expect(resetAtajos(same)).toBe(same);
+    expect(setAtajo(same, 'frase', same.ajustes.atajos.frase)).toBe(same);
   });
 });

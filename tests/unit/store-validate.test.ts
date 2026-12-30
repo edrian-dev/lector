@@ -11,16 +11,43 @@ function errorsOf(value: unknown): string {
   return result.ok ? '' : result.errores.join('\n');
 }
 
+const term = (over: object = {}) => ({
+  termino: 'tide ledger',
+  variantes: ['tide ledgers'],
+  explicacion: 'Cuaderno de mareas.',
+  ejemplo: '',
+  nota: '',
+  actualizada: '2026-01-01T00:00:00.000Z',
+  ...over,
+});
+
 describe('validateImport', () => {
+  it('imports a v1 file, adding what v2 has', () => {
+    const { glosarioUsuario: _glossary, ...v1 } = file();
+    v1.version = 1;
+    v1.ajustes = { marcasVisibles: false };
+    delete v1.apariciones.a1.tipo;
+    expect(validateImport(v1)).toEqual({ ok: true, data: data() });
+  });
+
+  it('accepts the user glossary, hidden terms, image places and a term named constructor', () => {
+    const value = file();
+    value.glosarioUsuario['tide ledger'] = term();
+    value.glosarioUsuario['constructor'] = term({ termino: 'constructor', variantes: [] });
+    value.glosarioUsuario['coupling'] = term({ termino: 'coupling', variantes: [], explicacion: '', oculto: true });
+    Object.assign(value.apariciones.a1, { tipo: 'imagen', estado: 'sin-ancla', prefijo: '', sufijo: '' });
+    expect(validateImport(value)).toMatchObject({ ok: true });
+  });
+
   it('accepts what export produces', () => {
-    expect(file()).toMatchObject({ formato: 'lector-export', version: 1, exportado: '2026-02-02T00:00:00.000Z' });
+    expect(file()).toMatchObject({ formato: 'lector-export', version: 2, exportado: '2026-02-02T00:00:00.000Z' });
     expect(validateImport(file())).toEqual({ ok: true, data: data() });
   });
 
   it('migrates an older file', () => {
     const old = { ...file(), version: 0 };
     delete old.ajustes;
-    expect(validateImport(old)).toMatchObject({ ok: true, data: { version: 1, ajustes: { marcasVisibles: true } } });
+    expect(validateImport(old)).toMatchObject({ ok: true, data: { version: 2, ajustes: { marcasVisibles: true } } });
   });
 
   it.each([null, 3, 'x', [], {}])('rejects %o without throwing', (value) => {
@@ -29,7 +56,7 @@ describe('validateImport', () => {
 
   it('rejects an unknown format and a future version', () => {
     expect(errorsOf({ ...file(), formato: 'otro' })).toContain('formato');
-    expect(errorsOf({ ...file(), version: 2 })).toContain('versión');
+    expect(errorsOf({ ...file(), version: 3 })).toContain('versión');
   });
 
   const broken: [string, (value: any) => void, string][] = [
@@ -48,12 +75,24 @@ describe('validateImport', () => {
     ['a key that differs from the id', (v) => (v.entradas.e1.id = 'e2'), 'id'],
     ['a bad setting', (v) => (v.ajustes.marcasVisibles = 'no'), 'marcasVisibles'],
     ['a list instead of a record', (v) => (v.entradas = []), 'entradas'],
+    ['an image place with context', (v) => Object.assign(v.apariciones.a1, { tipo: 'imagen', estado: 'sin-ancla' }), 'imagen'],
+    ['a text place without anchor', (v) => (v.apariciones.a1.estado = 'sin-ancla'), 'sin-ancla'],
+    ['an unknown kind', (v) => (v.apariciones.a1.tipo = 'audio'), 'tipo'],
+    ['a shortcut without modifier', (v) => (v.ajustes.atajos.frase = { code: 'KeyL', alt: false, shift: false, ctrl: false, meta: false }), 'frase'],
+    ['two equal shortcuts', (v) => (v.ajustes.atajos.frase = { ...v.ajustes.atajos.buscar }), 'atajos'],
+    ['a user term under another key', (v) => (v.glosarioUsuario.other = term()), 'glosarioUsuario.other'],
+    ['a user term without explanation', (v) => (v.glosarioUsuario['tide ledger'] = term({ explicacion: ' ' })), 'explicacion'],
     ['an extra top-level field', (v) => (v.otra = 1), 'otra'],
   ];
   it.each(broken)('rejects %s, naming it', (_name, breakIt, expected) => {
     const value = file();
     breakIt(value);
     expect(errorsOf(value)).toContain(expected);
+  });
+
+  it('rejects __proto__ also as a glossary key', () => {
+    const json = JSON.stringify(file()).replace('"glosarioUsuario":{', '"glosarioUsuario":{"__proto__":{}');
+    expect(errorsOf(JSON.parse(json))).toContain('__proto__');
   });
 
   it.each(['__proto__', 'constructor', 'prototype'])('rejects the key %s anywhere', (key) => {

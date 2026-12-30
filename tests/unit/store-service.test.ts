@@ -96,3 +96,35 @@ describe('store service', () => {
     expect(writes()).toBe(1);
   });
 });
+
+describe('store service, version 2', () => {
+  it('writes an older document back upgraded the first time it is read', async () => {
+    const { service, value, writes } = setup({ version: 1, entradas: {}, apariciones: {}, ajustes: { marcasVisibles: false } });
+    await service.handle({ type: 'store:get-settings' });
+    expect(value()).toMatchObject({ version: 2, glosarioUsuario: {}, ajustes: { marcasVisibles: false } });
+    await service.handle({ type: 'store:get-settings' });
+    expect(writes()).toBe(1);
+  });
+
+  it('refuses a shortcut that is bare or taken, and a state nobody can give', async () => {
+    const { service, writes } = setup();
+    const taken = { code: 'KeyB', alt: true, shift: true, ctrl: false, meta: false };
+    for (const atajo of [taken, { ...taken, code: 'KeyK', alt: false, shift: false }]) {
+      expect(await service.handle({ type: 'store:set-atajo', action: 'frase', atajo })).toMatchObject({ ok: false });
+    }
+    const cambios = [{ id: 'x', estado: 'sin-ancla' as const }];
+    expect(await service.handle({ type: 'store:set-estados', cambios })).toMatchObject({ ok: false });
+    expect(writes()).toBe(0);
+  });
+
+  it('refuses a user term without explanation or named __proto__', async () => {
+    const { service, writes } = setup();
+    const term = { termino: 'glim', variantes: [], explicacion: 'Luz.', ejemplo: '', nota: '' };
+    for (const bad of [{ ...term, explicacion: ' ' }, { ...term, termino: '__proto__' }, { ...term, termino: '- -' }]) {
+      expect(await service.handle({ type: 'store:save-term', term: bad })).toMatchObject({ ok: false });
+    }
+    expect(await service.handle({ type: 'store:hide-term', termino: '__proto__', oculto: true })).toMatchObject({ ok: false });
+    expect(writes()).toBe(0);
+    expect(await service.handle({ type: 'store:save-term', term: { ...term, termino: 'constructor' } })).toMatchObject({ ok: true });
+  });
+});

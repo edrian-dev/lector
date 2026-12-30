@@ -1,5 +1,6 @@
 // The contract of the store. The service worker is its only writer.
-import type { EstadoChange, SaveInput } from '../core/store/reducers';
+import type { Action, Shortcut, Shortcuts } from '../core/shortcuts';
+import type { EstadoChange, SaveInput, TermInput } from '../core/store/reducers';
 import type { Aparicion, Entrada } from '../core/store/types';
 import type { ExportFile } from '../core/store/validate';
 
@@ -11,6 +12,12 @@ export type StoreRequest =
   | { type: 'store:delete-aparicion'; aparicionId: string }
   | { type: 'store:set-estados'; cambios: EstadoChange[] }
   | { type: 'store:set-visible'; visible: boolean }
+  | { type: 'store:get-settings' }
+  | { type: 'store:set-atajo'; action: Action; atajo: Shortcut }
+  | { type: 'store:reset-atajos' }
+  | { type: 'store:save-term'; term: TermInput }
+  | { type: 'store:delete-term'; termino: string }
+  | { type: 'store:hide-term'; termino: string; oculto: boolean }
   | { type: 'store:export' }
   | { type: 'store:import'; data: unknown };
 
@@ -29,6 +36,12 @@ export interface Responses {
   'store:delete-aparicion': object;
   'store:set-estados': object;
   'store:set-visible': object;
+  'store:get-settings': { atajos: Shortcuts };
+  'store:set-atajo': object;
+  'store:reset-atajos': object;
+  'store:save-term': object;
+  'store:delete-term': object;
+  'store:hide-term': object;
   'store:export': { data: ExportFile };
   'store:import': object;
 }

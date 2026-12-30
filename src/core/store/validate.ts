@@ -1,8 +1,10 @@
 // Strict validation of anything that enters the store from outside. It never
 // throws, and its messages are shown to the user.
+import { glossaryKey } from '../glossary';
+import { ACTIONS, validateShortcut, type Shortcuts } from '../shortcuts';
 import { migrate, VERSION } from './migrate';
-import type { SaveInput } from './reducers';
-import { CONTEXT_LENGTH, ESTADOS, LIMITS, ORIGENES, type Stored } from './types';
+import type { SaveInput, TermInput } from './reducers';
+import { CONTEXT_LENGTH, ESTADOS, LIMITS, ORIGENES, TIPOS, type Stored } from './types';
 
 export const EXPORT_FORMAT = 'lector-export';
 
@@ -14,8 +16,8 @@ export interface ExportFile extends Stored {
 export type ImportResult = { ok: true; data: Stored } | { ok: false; errores: string[] };
 
 export function toExport(store: Stored, exportado: string): ExportFile {
-  const { version, entradas, apariciones, ajustes } = store;
-  return { formato: EXPORT_FORMAT, version, exportado, entradas, apariciones, ajustes };
+  const { version, entradas, apariciones, ajustes, glosarioUsuario } = store;
+  return { formato: EXPORT_FORMAT, version, exportado, entradas, apariciones, ajustes, glosarioUsuario };
 }
 
 const MAX_ERRORS = 20;
@@ -61,6 +63,7 @@ const ENTRADA: Record<string, Check> = {
 const APARICION: Record<string, Check> = {
   id: text(LIMITS.id, 1),
   entradaId: text(LIMITS.id, 1),
+  tipo: oneOf(TIPOS),
   pathname,
   exacto: text(LIMITS.exacto, 1),
   prefijo: text(CONTEXT_LENGTH),
@@ -83,13 +86,39 @@ function fields(value: unknown, shape: Record<string, Check>, where: string, err
   }
 }
 
+const variants: Check = (value) =>
+  Array.isArray(value) && value.length <= LIMITS.variantes && value.every((item) => !text(LIMITS.termino, 1)(item))
+    ? null
+    : `debe ser una lista de como máximo ${LIMITS.variantes} textos`;
+
+const TERM: Record<string, Check> = {
+  termino: (value) =>
+    text(LIMITS.termino, 1)(value) ?? (glossaryKey(value as string) === '__proto__' ? 'no está permitido' : null),
+  variantes: variants,
+  explicacion: text(LIMITS.significado, 1),
+  ejemplo: text(LIMITS.significado),
+  nota: text(LIMITS.nota),
+};
+
+/** A term of the user's glossary, as typed. */
+export function termErrors(input: TermInput): string[] {
+  const errors: string[] = [];
+  fields(input, TERM, 'Glosario', errors);
+  if (errors.length === 0 && !glossaryKey(input.termino)) errors.push('Glosario: «termino» no puede estar vacío.');
+  return errors;
+}
+
 /** The fields of a save that come from a page or from the user. */
 export function saveInputErrors(input: SaveInput): string[] {
   const errors: string[] = [];
   const { termino, formaBase, significado, nota, origen } = ENTRADA;
-  const { pathname, exacto, prefijo, sufijo } = APARICION;
+  const { pathname, exacto, prefijo, sufijo, tipo } = APARICION;
   const shape = { termino, formaBase, significado, nota, origen, pathname, exacto, prefijo, sufijo };
-  fields(input, shape as Record<string, Check>, 'Palabra', errors);
+  const known = Object.hasOwn(input, 'tipo') ? { ...shape, tipo } : shape;
+  fields(input, known as Record<string, Check>, 'Palabra', errors);
+  if (input.tipo === 'imagen' && (input.prefijo || input.sufijo)) {
+    errors.push('Palabra: una imagen no tiene contexto.');
+  }
   return errors;
 }
 
@@ -102,12 +131,15 @@ export function editErrors(significado: unknown, nota: unknown): string[] {
 
 export const isEstado = (value: unknown): boolean => APARICION['estado']!(value) === null;
 
-/** A key such as "__proto__" has no place anywhere in the file. */
-function forbiddenKey(value: unknown, depth = 0): string | null {
+/**
+ * A key such as "__proto__" has no place anywhere in the file. Glossary keys
+ * are terms, so "constructor" and "prototype" are words there.
+ */
+function forbiddenKey(value: unknown, depth = 0, terms = false): string | null {
   if (depth > 6 || typeof value !== 'object' || value === null) return null;
   for (const key of Object.keys(value)) {
-    if (FORBIDDEN_KEYS.has(key)) return key;
-    const inner = forbiddenKey((value as Data)[key], depth + 1);
+    if (FORBIDDEN_KEYS.has(key) && !(terms && key !== '__proto__')) return key;
+    const inner = forbiddenKey((value as Data)[key], depth + 1, depth === 0 && key === 'glosarioUsuario');
     if (inner) return inner;
   }
   return null;
@@ -137,6 +169,51 @@ function records(
   }
 }
 
+function shortcuts(stored: Shortcuts, errors: string[]): void {
+  for (const key of Object.keys(stored)) {
+    if (!(ACTIONS as readonly string[]).includes(key)) errors.push(`ajustes.atajos: campo desconocido «${key}».`);
+  }
+  for (const action of ACTIONS) {
+    if (!stored[action]) errors.push(`ajustes.atajos: «${action}» falta.`);
+  }
+  if (errors.length > 0) return;
+  for (const action of ACTIONS) {
+    const problem = validateShortcut(action, stored[action], stored);
+    if (problem) errors.push(`ajustes.atajos.${action}: ${problem}`);
+  }
+}
+
+function userTerms(record: unknown, errors: string[]): void {
+  if (!isRecord(record)) {
+    errors.push('«glosarioUsuario» debe ser un objeto.');
+    return;
+  }
+  const items = Object.entries(record);
+  if (items.length > LIMITS.glosario) {
+    errors.push(`«glosarioUsuario» supera el máximo de ${LIMITS.glosario} elementos.`);
+    return;
+  }
+  for (const [key, value] of items) {
+    if (errors.length > MAX_ERRORS) return;
+    const where = `glosarioUsuario.${key}`;
+    const hidden = isRecord(value) && value['oculto'] === true;
+    // A hidden term may have no text of its own.
+    const shape = {
+      ...TERM,
+      actualizada: date,
+      ...(hidden ? { explicacion: text(LIMITS.significado) } : {}),
+      ...(isRecord(value) && Object.hasOwn(value, 'oculto')
+        ? { oculto: ((flag) => (typeof flag === 'boolean' ? null : 'debe ser verdadero o falso')) as Check }
+        : {}),
+    };
+    fields(value, shape, where, errors);
+    const termino = isRecord(value) ? value['termino'] : undefined;
+    if (typeof termino === 'string' && glossaryKey(termino) !== key) {
+      errors.push(`${where}: la clave no coincide con el término.`);
+    }
+  }
+}
+
 function check(json: unknown): { data?: Stored; errors: string[] } {
   const errors: string[] = [];
   if (!isRecord(json)) return { errors: ['El archivo no contiene un objeto JSON.'] };
@@ -150,12 +227,12 @@ function check(json: unknown): { data?: Stored; errors: string[] } {
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0 || version > VERSION) {
     return { errors: [`La versión del archivo (${String(version)}) no es compatible.`] };
   }
-  const known = ['version', 'entradas', 'apariciones', 'ajustes'];
+  const known = ['version', 'entradas', 'apariciones', 'ajustes', 'glosarioUsuario'];
   for (const key of Object.keys(rest)) {
     if (!known.includes(key)) errors.push(`Campo desconocido «${key}».`);
   }
   // An older file may lack what a migration adds, but must hold its words.
-  for (const name of ['entradas', 'apariciones']) {
+  for (const name of ['entradas', 'apariciones', ...(version === VERSION ? ['glosarioUsuario'] : [])]) {
     if (!isRecord(rest[name])) errors.push(`«${name}» debe ser un objeto.`);
   }
   if (errors.length > 0) return { errors };
@@ -165,10 +242,24 @@ function check(json: unknown): { data?: Stored; errors: string[] } {
   records(data as unknown as Data, 'apariciones', APARICION, errors);
   fields(
     data.ajustes,
-    { marcasVisibles: (value) => (typeof value === 'boolean' ? null : 'debe ser verdadero o falso') },
+    {
+      marcasVisibles: (value) => (typeof value === 'boolean' ? null : 'debe ser verdadero o falso'),
+      atajos: (value) => (isRecord(value) ? null : 'debe ser un objeto'),
+    },
     'ajustes',
     errors,
   );
+  if (errors.length > 0) return { errors };
+  shortcuts(data.ajustes.atajos, errors);
+  userTerms(data.glosarioUsuario, errors);
+  for (const { id, tipo, estado, prefijo, sufijo } of Object.values(data.apariciones)) {
+    if (errors.length > MAX_ERRORS) break;
+    if (tipo === 'imagen' && (estado !== 'sin-ancla' || prefijo || sufijo)) {
+      errors.push(`apariciones.${id}: una imagen no tiene contexto ni se localiza.`);
+    } else if (tipo === 'texto' && estado === 'sin-ancla') {
+      errors.push(`apariciones.${id}: un texto no puede estar «sin-ancla».`);
+    }
+  }
   if (errors.length > 0) return { errors };
 
   const used = new Set<string>();

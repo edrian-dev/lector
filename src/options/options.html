@@ -29,6 +29,22 @@
       </section>
 
       <div id="list"></div>
+
+      <section id="glossary" aria-labelledby="glossary-title">
+        <h2 id="glossary-title">Glosario</h2>
+        <p class="muted">Tus términos tienen prioridad sobre el glosario incluido y el diccionario.</p>
+        <button type="button" id="glossary-add">Añadir término</button>
+        <div id="glossary-form"></div>
+        <div id="glossary-list"></div>
+      </section>
+
+      <section id="shortcuts" aria-labelledby="shortcuts-title">
+        <h2 id="shortcuts-title">Atajos</h2>
+        <p class="muted">Pulsa «Grabar» y después la combinación. Esc cancela.</p>
+        <ul class="cards" id="shortcut-list"></ul>
+        <p id="shortcut-error" class="problem" role="alert"></p>
+        <button type="button" id="shortcuts-reset">Restablecer</button>
+      </section>
     </main>
     <script src="options.js"></script>
   </body>

@@ -148,5 +148,7 @@ export function anchorAll(root: Element, apariciones: readonly Aparicion[]): Map
     const range = from === undefined || last === undefined ? null : block.map.rangeFor(from, last + 1);
     return range ? { estado: 'localizada', range } : { estado: 'no-localizada' };
   };
-  return new Map(apariciones.map((item) => [item.id, locate(item)]));
+  // A word read in an image has no place in the text.
+  const written = apariciones.filter((item) => item.tipo !== 'imagen');
+  return new Map(written.map((item) => [item.id, locate(item)]));
 }

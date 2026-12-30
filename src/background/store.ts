@@ -1,9 +1,11 @@
 // The only writer of the stored document. Requests run one at a time, so two
 // tabs can never overwrite each other's changes.
-import { migrate } from '../core/store/migrate';
+import { glossaryKey } from '../core/glossary';
+import { ACTIONS, validateShortcut } from '../core/shortcuts';
+import { migrate, VERSION } from '../core/store/migrate';
 import * as reducers from '../core/store/reducers';
-import type { Stored } from '../core/store/types';
-import { editErrors, isEstado, saveInputErrors, toExport, validateImport } from '../core/store/validate';
+import { LIMITS, type Stored } from '../core/store/types';
+import { editErrors, isEstado, saveInputErrors, termErrors, toExport, validateImport } from '../core/store/validate';
 import type { Answer, StoreRequest } from '../shared/store-messages';
 
 export interface Backend extends reducers.Ids {
@@ -47,10 +49,40 @@ function apply(
     case 'store:delete-aparicion':
       return { store: reducers.deleteAparicion(store, request.aparicionId) };
     case 'store:set-estados':
-      if (!request.cambios.every(({ estado }) => isEstado(estado))) throw new Error('Estado desconocido.');
+      // 'sin-ancla' is given when saving, never afterwards.
+      if (!request.cambios.every(({ estado }) => isEstado(estado) && estado !== 'sin-ancla')) {
+        throw new Error('Estado desconocido.');
+      }
       return { store: reducers.setEstados(store, request.cambios) };
     case 'store:set-visible':
       return { store: reducers.setMarcasVisibles(store, request.visible === true) };
+    case 'store:get-settings':
+      return { store, reply: { atajos: store.ajustes.atajos } };
+    case 'store:set-atajo': {
+      const { action, atajo } = request;
+      if (!ACTIONS.includes(action)) throw new Error('Acción desconocida.');
+      const problem = validateShortcut(action, atajo, store.ajustes.atajos);
+      if (problem) throw new Error(problem);
+      return { store: reducers.setAtajo(store, action, atajo) };
+    }
+    case 'store:reset-atajos':
+      return { store: reducers.resetAtajos(store) };
+    case 'store:save-term': {
+      const [problem] = termErrors(request.term);
+      if (problem) throw new Error(problem);
+      const key = glossaryKey(request.term.termino);
+      const full = Object.keys(store.glosarioUsuario).length >= LIMITS.glosario;
+      if (full && !Object.hasOwn(store.glosarioUsuario, key)) throw new Error('El glosario está lleno.');
+      return { store: reducers.saveTerm(store, request.term, ids.now()) };
+    }
+    case 'store:delete-term':
+      return { store: reducers.deleteTerm(store, String(request.termino)) };
+    case 'store:hide-term': {
+      const termino = String(request.termino);
+      const key = glossaryKey(termino);
+      if (!key || key === '__proto__' || termino.length > LIMITS.termino) throw new Error('Término no válido.');
+      return { store: reducers.setTermHidden(store, termino, request.oculto === true, ids.now()) };
+    }
     case 'store:export':
       return { store, reply: { data: toExport(store, ids.now()) } };
     case 'store:import': {
@@ -69,9 +101,13 @@ export function createStoreService(backend: Backend): StoreService {
 
   async function run(request: StoreRequest): Promise<object> {
     // Throws on a newer version, before anything could be written over it.
-    const current = migrate(await backend.read());
+    const raw = await backend.read();
+    const current = migrate(raw);
     const { store, reply } = apply(current, request, backend);
-    if (store !== current) await backend.write(store);
+    // An older document is written back upgraded the first time it is read.
+    const version = (raw as { version?: unknown } | null | undefined)?.version;
+    const outdated = raw !== undefined && raw !== null && version !== VERSION;
+    if (store !== current || outdated) await backend.write(store);
     return { ok: true, ...reply };
   }
 

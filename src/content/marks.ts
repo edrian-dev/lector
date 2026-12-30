@@ -26,8 +26,11 @@ export interface Mark {
 export interface Marks {
   /** Reads the store again and repaints at once. */
   refresh(): Promise<void>;
-  /** What is saved at `word`, plus the given appearances wherever they are. */
-  savedAt(word: Range, also: ReadonlySet<string>): SavedItem[];
+  /**
+   * What is saved over `word`, longest place first, plus the given appearances
+   * wherever they are.
+   */
+  savedAt(word: Range | null, also: ReadonlySet<string>): SavedItem[];
   /** The painted places; empty while marks are hidden. */
   painted(): readonly Mark[];
   visible(): boolean;
@@ -231,7 +234,11 @@ export function startMarks(): Marks {
   return {
     refresh,
     savedAt(word, also) {
-      const items = marks.filter(({ range }) => overlaps(range, word)).flatMap((mark) => mark.items);
+      // A saved phrase comes before a saved word inside it.
+      const items = marks
+        .filter(({ range }) => word && overlaps(range, word))
+        .sort((a, b) => b.range.toString().length - a.range.toString().length)
+        .flatMap((mark) => mark.items);
       const listed = new Set(items.map((item) => item.aparicion.id));
       for (const aparicion of view?.apariciones ?? []) {
         const entrada = view!.entradas.find((item) => item.id === aparicion.entradaId);

@@ -71,18 +71,32 @@ function radioGroup(label: string, senses: SenseOption[]): HTMLElement {
   return group;
 }
 
-function glossarySection(section: GlossarySection): HTMLElement {
+export type EditTerm = (section: GlossarySection) => void;
+
+export const glossaryLabel = (section: GlossarySection): string => (section.propio ? 'Glosario (tuyo)' : 'Glosario');
+
+export function editTermButton(section: GlossarySection, edit: EditTerm): HTMLElement {
+  const button = el('button', { type: 'button', class: 'link' }, 'Editar en el glosario');
+  button.addEventListener('click', () => edit(section));
+  return button;
+}
+
+function glossarySection(section: GlossarySection, edit?: EditTerm): HTMLElement {
   const element = el(
     'section',
     { 'data-origen': section.origen, 'data-termino': section.termino },
-    el('p', { class: 'origin' }, 'Glosario'),
+    el('p', { class: 'origin' }, glossaryLabel(section)),
     el('h3', { lang: 'en' }, section.termino),
     radioGroup(`Explicación de ${section.termino}`, [
       { text: section.explicacion, prefix: '', gloss: undefined },
     ]),
-    el('p', { class: 'note' }, 'Ejemplo: ', el('span', { lang: 'en' }, section.ejemplo)),
   );
+  if (section.ejemplo) {
+    element.append(el('p', { class: 'note' }, 'Ejemplo: ', el('span', { lang: 'en' }, section.ejemplo)));
+  }
+  if (section.nota) element.append(el('p', { class: 'note' }, `Nota: ${section.nota}`));
   if (!section.revisado) element.append(el('span', { class: 'badge' }, 'Pendiente de revisión'));
+  if (edit) element.append(' ', editTermButton(section, edit));
   return element;
 }
 
@@ -126,12 +140,12 @@ function dictionarySection(
 }
 
 /** Short credit per source shown, with the full text one disclosure away. */
-function footer(
+export function footer(
   sections: readonly Section[],
   sources: ReadonlyMap<SourceId, Attribution>,
 ): HTMLElement {
   const element = el('footer');
-  if (sections.some((section) => section.origen === 'glosario')) {
+  if (sections.some((section) => section.origen === 'glosario' && !section.propio)) {
     element.append(el('p', {}, 'Glosario: redacción propia de Lector.'));
   }
   const used = new Set(
@@ -155,14 +169,18 @@ function footer(
   return element;
 }
 
-export function resultContent(result: Resolution, attributions: Attribution[]): HTMLElement[] {
+export function resultContent(
+  result: Resolution,
+  attributions: Attribution[],
+  edit?: EditTerm,
+): HTMLElement[] {
   if (result.secciones.length === 0) {
     const message = `Sin resultados para «${result.consulta}». No hay entrada en el glosario ni en el diccionario.`;
     return [el('p', { class: 'empty' }, message)];
   }
   const sources = new Map(attributions.map((source) => [source.id, source]));
   const sections = result.secciones.map((section) =>
-    section.origen === 'glosario' ? glossarySection(section) : dictionarySection(section, sources),
+    section.origen === 'glosario' ? glossarySection(section, edit) : dictionarySection(section, sources),
   );
   return [...sections, footer(result.secciones, sources)];
 }

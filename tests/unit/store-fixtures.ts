@@ -1,4 +1,5 @@
 // Invented data shared by the store tests.
+import { DEFAULT_SHORTCUTS } from '../../src/core/shortcuts';
 import type { Aparicion, Entrada, Stored } from '../../src/core/store/types';
 
 export const entrada = (over: Partial<Entrada> = {}): Entrada => ({
@@ -16,6 +17,7 @@ export const entrada = (over: Partial<Entrada> = {}): Entrada => ({
 export const aparicion = (over: Partial<Aparicion> = {}): Aparicion => ({
   id: 'a1',
   entradaId: 'e1',
+  tipo: 'texto',
   pathname: '/library/view/invented-book/ch01.html',
   exacto: 'glim',
   prefijo: 'A ',
@@ -30,8 +32,9 @@ export const stored = (
   apariciones: Aparicion[] = [],
   marcasVisibles = true,
 ): Stored => ({
-  version: 1,
+  version: 2,
   entradas: Object.fromEntries(entradas.map((item) => [item.id, item])),
   apariciones: Object.fromEntries(apariciones.map((item) => [item.id, item])),
-  ajustes: { marcasVisibles },
+  ajustes: { marcasVisibles, atajos: DEFAULT_SHORTCUTS },
+  glosarioUsuario: {},
 });

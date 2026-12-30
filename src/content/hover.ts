@@ -8,20 +8,23 @@ import { BOOK_CONTENT_ID, type Mark, type Marks } from './marks';
 const DELAY_MS = 350;
 const THROTTLE_MS = 60;
 
-const keyOf = (mark: Mark) => mark.items.map((item) => item.aparicion.id).join();
+const keyOf = (found: readonly Mark[]) =>
+  found.flatMap((mark) => mark.items.map((item) => item.aparicion.id)).join();
 
-function markAt(marks: readonly Mark[], x: number, y: number): Mark | null {
+/** Every mark under the pointer, the longest first: a phrase over its words. */
+function marksAt(marks: readonly Mark[], x: number, y: number): Mark[] {
   const caret = caretAt(x, y);
-  if (!caret) return null;
-  for (const mark of marks) {
-    // The caret is the nearest one, however far: the boxes decide.
-    if (!mark.range.isPointInRange(caret.node, caret.offset)) continue;
-    const hit = [...mark.range.getClientRects()].some(
-      (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
-    );
-    if (hit) return mark;
-  }
-  return null;
+  if (!caret) return [];
+  return marks
+    .filter(
+      (mark) =>
+        // The caret is the nearest one, however far: the boxes decide.
+        mark.range.isPointInRange(caret.node, caret.offset) &&
+        [...mark.range.getClientRects()].some(
+          (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
+        ),
+    )
+    .sort((a, b) => b.range.toString().length - a.range.toString().length);
 }
 
 export function startHover(marks: Marks): { hide(): void } {
@@ -49,17 +52,20 @@ export function startHover(marks: Marks): { hide(): void } {
     const inside = root && event.target instanceof Node && root.contains(event.target);
     const found =
       inside && painted.length > 0 && event.buttons === 0 && !isTooltipOpen()
-        ? markAt(painted, event.clientX, event.clientY)
-        : null;
-    const key = found ? keyOf(found) : '';
+        ? marksAt(painted, event.clientX, event.clientY)
+        : [];
+    const key = keyOf(found);
     if (key === current) return;
     current = key;
     hide();
-    if (!found) return;
+    if (!key) return;
     timer = setTimeout(() => {
       // Read again: a repaint may have rebuilt the ranges meanwhile.
-      const mark = marks.painted().find((item) => keyOf(item) === key);
-      if (mark && !isTooltipOpen()) showCard(mark.items.map((item) => item.entrada), mark.range, root!);
+      const now = marksAt(marks.painted(), event.clientX, event.clientY);
+      if (keyOf(now) !== key || isTooltipOpen()) return;
+      const items = now.flatMap((mark) => mark.items);
+      // Placed by the shortest one: the word the pointer is really on.
+      showCard(items.map((item) => item.entrada), now.at(-1)!.range, root!);
     }, DELAY_MS);
   }
 
@@ -86,7 +92,8 @@ export function startHover(marks: Marks): { hide(): void } {
     { capture: true },
   );
   marks.onRepaint(() => {
-    if (current && !marks.painted().some((mark) => keyOf(mark) === current)) {
+    const still = new Set(marks.painted().flatMap((mark) => mark.items.map((item) => item.aparicion.id)));
+    if (current && !current.split(',').every((id) => still.has(id))) {
       current = '';
       hide();
     }

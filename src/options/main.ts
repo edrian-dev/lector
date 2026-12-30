@@ -1,9 +1,13 @@
 // The options page: the saved words by chapter, and export, import and reset.
 // Changes go through the service worker, like everywhere else.
+import { formatNote } from '../core/note';
 import { LIMITS, STORAGE_KEY, type Aparicion, type Entrada, type Estado, type Stored } from '../core/store/types';
 import { toExport, validateImport, type ExportFile } from '../core/store/validate';
 import { send } from '../shared/store-messages';
+import { copyNoteControl } from '../ui/copy';
 import { el } from '../ui/render';
+import { startGlossary } from './glossary';
+import { startShortcutSettings } from './shortcuts';
 
 const MAX_FILE_BYTES = 10_000_000;
 
@@ -12,6 +16,7 @@ const ESTADO_LABELS: Record<Estado, string> = {
   'no-localizada': 'No localizada',
   ambigua: 'Ambigua',
   'sin-comprobar': 'Sin comprobar',
+  'sin-ancla': 'En una imagen',
 };
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -98,7 +103,9 @@ function item(entrada: Entrada, aparicion: Aparicion, places: number): HTMLEleme
       el('strong', { lang: 'en' }, entrada.termino),
       el('span', { class: 'badge' }, ESTADO_LABELS[estado]),
     ),
-    el('p', { class: 'context', lang: 'en' }, `…${prefijo}`, el('mark', {}, exacto), `${sufijo}…`),
+    aparicion.tipo === 'imagen'
+      ? el('p', { class: 'context', lang: 'en' }, el('mark', {}, exacto))
+      : el('p', { class: 'context', lang: 'en' }, `…${prefijo}`, el('mark', {}, exacto), `${sufijo}…`),
   );
   if (editing === id) {
     element.append(editForm(entrada));
@@ -116,6 +123,7 @@ function item(entrada: Entrada, aparicion: Aparicion, places: number): HTMLEleme
     button('Borrar', () => {
       void attempt(() => send({ type: 'store:delete-aparicion', aparicionId: id }), 'Borrada.');
     }),
+    copyNoteControl(() => formatNote(entrada, aparicion), ''),
   );
   if (places > 1) {
     actions.append(
@@ -195,8 +203,11 @@ async function readFile(file: File): Promise<unknown> {
   }
 }
 
-const count = (data: Stored) =>
-  `${Object.keys(data.entradas).length} palabras en ${Object.keys(data.apariciones).length} lugares`;
+const count = (data: Stored) => {
+  const terms = Object.keys(data.glosarioUsuario).length;
+  const words = `${Object.keys(data.entradas).length} palabras en ${Object.keys(data.apariciones).length} lugares`;
+  return terms > 0 ? `${words} y ${terms} términos de tu glosario` : words;
+};
 
 picker.addEventListener('change', () => {
   const file = picker.files?.[0];
@@ -227,11 +238,11 @@ picker.addEventListener('change', () => {
 byId('clear').addEventListener('click', () => {
   ask(
     'Borrar todo',
-    [el('p', {}, 'Se borrarán todas las palabras guardadas. No se puede deshacer.')],
+    [el('p', {}, 'Se borrarán todas las palabras guardadas y tu glosario. No se puede deshacer.')],
     'Borrar definitivamente',
     async () => {
       const { ajustes } = await read();
-      const empty: Stored = { version: 1, entradas: {}, apariciones: {}, ajustes };
+      const empty: Stored = { version: 2, entradas: {}, apariciones: {}, ajustes, glosarioUsuario: {} };
       await send({ type: 'store:import', data: toExport(empty, new Date().toISOString()) });
     },
   );
@@ -253,4 +264,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (editing === null) void render();
 });
 
+startGlossary({ read, attempt });
+startShortcutSettings({ read, attempt });
 void render();

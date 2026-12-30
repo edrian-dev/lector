@@ -1,15 +1,15 @@
 // Owns the glossary, the dictionary and the saved words. Reads only files
 // packaged with the extension: nothing is ever sent anywhere.
 import glossaryEntries from '../../data/glosario.json';
+import { analyzePhrase, searchTerm } from '../core/analyze';
 import { createShardDictionary, type Attribution, type Shard } from '../core/dictionary';
-import { createGlossary } from '../core/glossary';
-import { resolve } from '../core/resolve';
+import { createGlossary, mergeGlossary, type Glossary } from '../core/glossary';
+import { resolve, type Sources } from '../core/resolve';
+import { migrate } from '../core/store/migrate';
 import { STORAGE_KEY } from '../core/store/types';
-import { isLookupRequest, type LookupResponse } from '../shared/messages';
+import { isLookupRequest, isPhraseRequest, isSearchRequest } from '../shared/messages';
 import { isStoreRequest } from '../shared/store-messages';
 import { createStoreService } from './store';
-
-const glossary = createGlossary(glossaryEntries);
 
 const packaged = (file: string) => fetch(chrome.runtime.getURL(`dict/${file}`));
 
@@ -43,9 +43,34 @@ const dictionary = createShardDictionary(loadShard, {
   split: async () => (await loadIndex()).split,
 });
 
+const read = async () => (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY];
+
+// The packaged glossary with the user's over it, rebuilt after any change.
+let merged: Promise<Glossary> | undefined;
+const forget = () => (merged = undefined);
+
+function glossary(): Promise<Glossary> {
+  merged ??= read()
+    .then((raw) => createGlossary(mergeGlossary(glossaryEntries, migrate(raw).glosarioUsuario)))
+    .catch((error: unknown) => {
+      // Lookups keep working on data this version cannot read.
+      console.error('[lector]', error);
+      forget();
+      return createGlossary(glossaryEntries);
+    });
+  return merged;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[STORAGE_KEY]) forget();
+});
+
 const store = createStoreService({
-  read: async () => (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY],
-  write: (value) => chrome.storage.local.set({ [STORAGE_KEY]: value }),
+  read,
+  write: async (value) => {
+    await chrome.storage.local.set({ [STORAGE_KEY]: value });
+    forget();
+  },
   newId: () => crypto.randomUUID(),
   now: () => new Date().toISOString(),
 });
@@ -63,13 +88,17 @@ chrome.runtime.onMessage.addListener(
       void chrome.runtime.openOptionsPage();
       return false;
     }
-    if (!isLookupRequest(message)) return false;
-    const respond: (response: LookupResponse) => void = sendResponse;
-    Promise.all([resolve(message, { glossary, dictionary }), loadAttribution()]).then(
-      ([result, atribuciones]) => respond({ ok: true, result, atribuciones }),
+    let task: (sources: Sources) => Promise<object>;
+    if (isLookupRequest(message)) task = (sources) => resolve(message, sources);
+    else if (isPhraseRequest(message)) task = (sources) => analyzePhrase(message.frase, sources);
+    else if (isSearchRequest(message)) task = (sources) => searchTerm(message.texto, sources);
+    else return false;
+
+    Promise.all([glossary().then((terms) => task({ glossary: terms, dictionary })), loadAttribution()]).then(
+      ([result, atribuciones]) => sendResponse({ ok: true, result, atribuciones }),
       (error: unknown) => {
         console.error('[lector]', error);
-        respond({ ok: false, error: String(error) });
+        sendResponse({ ok: false, error: String(error) });
       },
     );
     // The answer comes later.

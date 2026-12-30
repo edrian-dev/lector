@@ -1,12 +1,19 @@
 // What is saved. One document under one key of chrome.storage.local.
 
+import type { UserTerm } from '../glossary';
+import type { Shortcuts } from '../shortcuts';
+
 export const STORAGE_KEY = 'lector';
 
 export const ORIGENES = ['glosario', 'expresion', 'diccionario', 'manual'] as const;
 export type Origen = (typeof ORIGENES)[number];
 
-export const ESTADOS = ['localizada', 'no-localizada', 'ambigua', 'sin-comprobar'] as const;
+/** 'sin-ancla' is for places that are never searched for, such as images. */
+export const ESTADOS = ['localizada', 'no-localizada', 'ambigua', 'sin-comprobar', 'sin-ancla'] as const;
 export type Estado = (typeof ESTADOS)[number];
+
+export const TIPOS = ['texto', 'imagen'] as const;
+export type Tipo = (typeof TIPOS)[number];
 
 /** A term with one meaning. The same term may have several. */
 export interface Entrada {
@@ -25,6 +32,7 @@ export interface Entrada {
 export interface Aparicion {
   id: string;
   entradaId: string;
+  tipo: Tipo;
   pathname: string;
   /** The text as it appears in the book, possibly inflected. */
   exacto: string;
@@ -37,20 +45,24 @@ export interface Aparicion {
 
 export interface Ajustes {
   marcasVisibles: boolean;
+  atajos: Shortcuts;
 }
 
 export interface Stored {
-  version: 1;
+  version: 2;
   entradas: Record<string, Entrada>;
   apariciones: Record<string, Aparicion>;
   ajustes: Ajustes;
+  /** Kept apart from the packaged glossary, so it survives updates. */
+  glosarioUsuario: Record<string, UserTerm>;
 }
 
 export const CONTEXT_LENGTH = 32;
 
 export const LIMITS = {
   id: 100,
-  termino: 200,
+  // A saved phrase is its own term.
+  termino: 300,
   significado: 2000,
   nota: 2000,
   exacto: 300,
@@ -58,4 +70,6 @@ export const LIMITS = {
   fecha: 40,
   entradas: 10_000,
   apariciones: 20_000,
+  variantes: 30,
+  glosario: 5_000,
 } as const;

@@ -143,20 +143,3 @@ export function placeTooltip({ anchorRects, size, viewport, gap, avoid }: Placem
     maxHeight: height,
   };
 }
-
-/**
- * Where a scrolling area must be to show an item, or null when it already
- * does. Positions are measured from the top of the content of the area.
- */
-export function revealScroll(
-  view: { scrollTop: number; height: number },
-  item: { top: number; bottom: number },
-  margin = VIEWPORT_MARGIN,
-): number | null {
-  if (item.top >= view.scrollTop && item.bottom <= view.scrollTop + view.height) return null;
-  // Its start matters most: of an item that does not fit, show the beginning.
-  const fits = item.bottom - item.top + margin <= view.height;
-  const below = item.top >= view.scrollTop;
-  const target = below && fits ? item.bottom + margin - view.height : item.top - margin;
-  return Math.max(0, target);
-}

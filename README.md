@@ -55,13 +55,13 @@ Haz Option/Alt + clic en una palabra del libro. El tooltip muestra, en este orde
 
 ## Modelo (opcional)
 
-Un modelo Claude puede señalar cuál de las acepciones mostradas encaja en la frase. No traduce ni escribe nada. Está desactivado de serie.
+Un modelo Claude puede señalar cuál de las acepciones mostradas encaja en la frase; en ese caso no traduce ni escribe nada. Solo cuando no hay **ningún** resultado local, propone una traducción: se muestra como «Traducción del modelo», con la nota de que no viene del diccionario, y puede contener errores. Está desactivado de serie.
 
 1. Crea una clave de API en la consola de Anthropic. El uso se cobra en esa cuenta.
 2. En «Opciones» → «Modelo (opcional)», guarda la clave, pulsa «Probar clave» (no tiene coste) y activa la casilla.
 3. Elige el modelo: Haiku 5.5 (por defecto), Sonnet 5.6 u Opus 5.6 (exige que la cuenta conserve los datos 30 días).
 
-Usa `dist/`: una compilación de desarrollo (`dist-dev/`) nunca llama a Anthropic, sino a un imitador local. Detalles en [`docs/hito-6.md`](docs/hito-6.md).
+Usa `dist/`: una compilación de desarrollo (`dist-dev/`) nunca llama a Anthropic, sino a un imitador local. Detalles en [`docs/hito-6.md`](docs/hito-6.md) y [`docs/hito-7.md`](docs/hito-7.md).
 
 ## Frases
 
@@ -116,7 +116,7 @@ Se marca solo cuando el texto guardado aparece una única vez en el capítulo. S
 
 De serie no se envía nada: el diccionario va dentro de la extensión. No modifica el contenido del libro.
 
-**Con el modelo activado** (opcional, ver arriba), cada consulta nueva de una palabra envía a Anthropic **la palabra, su frase y las acepciones mostradas**, con tu propia clave. No se envía el capítulo, la dirección de la página ni tus palabras guardadas (un término de tu glosario evita la consulta). Lo que Anthropic haga con esos datos depende de las condiciones de tu cuenta.
+**Con el modelo activado** (opcional, ver arriba), cada consulta nueva de una palabra envía a Anthropic **la palabra, su frase y las acepciones mostradas**, con tu propia clave. Si la palabra no está en el glosario ni en el diccionario, se envían **la palabra y su frase** para pedir una traducción, y es el único caso en que se muestra un texto escrito por el modelo. No se envía el capítulo, la dirección de la página ni tus palabras guardadas (un término de tu glosario evita la consulta). Lo que Anthropic haga con esos datos depende de las condiciones de tu cuenta.
 
 Permisos:
 
@@ -125,7 +125,7 @@ Permisos:
 
 Datos:
 
-- **Qué se guarda:** las palabras y frases con tu significado y nota; de cada lugar, la ruta del capítulo, el texto elegido y hasta 32 caracteres a cada lado (nunca párrafos); los títulos del capítulo y del libro; el progreso del repaso; tu glosario y los ajustes. Con el modelo, además, tu clave de API (**sin cifrar**, ilegible para las páginas y el content script) y una caché de respuestas identificadas por hash, sin texto del libro.
+- **Qué se guarda:** las palabras y frases con tu significado y nota; de cada lugar, la ruta del capítulo, el texto elegido y hasta 32 caracteres a cada lado (nunca párrafos); los títulos del capítulo y del libro; el progreso del repaso; tu glosario y los ajustes. Con el modelo, además, tu clave de API (**sin cifrar**, ilegible para las páginas y el content script) y una caché de respuestas identificadas por hash, sin texto del libro, que incluye las traducciones escritas por el modelo.
 - **Dónde:** en `chrome.storage.local` de este navegador. No se sincroniza.
 - **Borrado:** quitar la extensión borra todos los datos. La clave y la caché también se pueden borrar desde «Opciones».
 - **Copias:** exporta de vez en cuando desde «Opciones». El archivo JSON contiene tus palabras, progreso, glosario y ajustes sin cifrar; **no** contiene la clave ni la caché.
@@ -133,4 +133,4 @@ Datos:
 ## Documentación
 
 - [`docs/paso-0-hallazgos.md`](docs/paso-0-hallazgos.md): investigación del lector.
-- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md), [`docs/hito-4.md`](docs/hito-4.md), [`docs/hito-5.md`](docs/hito-5.md) y [`docs/hito-6.md`](docs/hito-6.md): decisiones, problemas y pendientes.
+- [`docs/hito-1.md`](docs/hito-1.md), [`docs/hito-2.md`](docs/hito-2.md), [`docs/hito-3.md`](docs/hito-3.md), [`docs/hito-4.md`](docs/hito-4.md), [`docs/hito-5.md`](docs/hito-5.md), [`docs/hito-6.md`](docs/hito-6.md) y [`docs/hito-7.md`](docs/hito-7.md): decisiones, problemas y pendientes.
